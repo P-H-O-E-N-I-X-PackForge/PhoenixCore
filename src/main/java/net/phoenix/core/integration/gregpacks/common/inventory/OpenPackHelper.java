@@ -39,6 +39,8 @@ public class OpenPackHelper {
             buf.writeShort(effects.totalSlots);
             buf.writeByte(tier.defaultMaxUpgrades);
             buf.writeByte(tier.ordinal());
+            buf.writeBoolean(effects.hasCrafting);
+            buf.writeInt(slotIndex);
         });
     }
 

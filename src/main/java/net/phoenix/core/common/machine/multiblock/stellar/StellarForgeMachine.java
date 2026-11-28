@@ -401,16 +401,26 @@ public class StellarForgeMachine extends MultiblockControllerMachine implements 
         super.formStructure(substructureName);
         net.phoenix.core.PhoenixCore.LOGGER.debug("[Stellar] structure formed ({}), subscribing the tick",
                 substructureName);
+        hatchCache.clear();
         tickHandler.updateSubscription();
     }
 
     @Override
     public void invalidateStructure(String substructureName) {
         super.invalidateStructure(substructureName);
+        hatchCache.clear();
         tickHandler.updateSubscription();
     }
 
+    private final java.util.EnumMap<IO, List<FluidHatchPartMachine>> hatchCache = new java.util.EnumMap<>(IO.class);
+
     private List<FluidHatchPartMachine> hatches(IO io) {
+        var cached = hatchCache.get(io);
+        if (cached == null) hatchCache.put(io, cached = scanHatches(io));
+        return cached;
+    }
+
+    private List<FluidHatchPartMachine> scanHatches(IO io) {
         List<FluidHatchPartMachine> found = new ArrayList<>();
         for (var part : getParts()) {
             if (part instanceof FluidHatchPartMachine hatch && hatch.tank.getHandlerIO() == io) found.add(hatch);

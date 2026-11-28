@@ -11,6 +11,15 @@ public class GregPacksNetwork {
         registrar.playToServer(CPacketFluidInteract.TYPE, CPacketFluidInteract.STREAM_CODEC,
                 CPacketFluidInteract::handle);
 
+        registrar.playToServer(CPacketPackAction.TYPE, CPacketPackAction.STREAM_CODEC,
+                CPacketPackAction::handle);
+
+        registrar.playToServer(CPacketMagnetConfig.TYPE, CPacketMagnetConfig.STREAM_CODEC,
+                CPacketMagnetConfig::handle);
+
+        registrar.playToServer(CPacketJetpackConfig.TYPE, CPacketJetpackConfig.STREAM_CODEC,
+                CPacketJetpackConfig::handle);
+
         registrar.playToClient(SPacketFluidSync.TYPE, SPacketFluidSync.STREAM_CODEC, SPacketFluidSync::handle);
 
         registrar.playToClient(SPacketJetpackThrust.TYPE, SPacketJetpackThrust.STREAM_CODEC,

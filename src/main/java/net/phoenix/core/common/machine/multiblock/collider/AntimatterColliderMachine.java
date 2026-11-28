@@ -148,16 +148,26 @@ public class AntimatterColliderMachine extends MultiblockControllerMachine {
     @Override
     public void formStructure(String substructureName) {
         super.formStructure(substructureName);
+        energyCache.clear();
         tickHandler.updateSubscription();
     }
 
     @Override
     public void invalidateStructure(String substructureName) {
         super.invalidateStructure(substructureName);
+        energyCache.clear();
         tickHandler.updateSubscription();
     }
 
+    private final java.util.EnumMap<IO, List<IEnergyContainer>> energyCache = new java.util.EnumMap<>(IO.class);
+
     private List<IEnergyContainer> energyHatches(IO io) {
+        var cached = energyCache.get(io);
+        if (cached == null) energyCache.put(io, cached = scanEnergyHatches(io));
+        return cached;
+    }
+
+    private List<IEnergyContainer> scanEnergyHatches(IO io) {
         List<IEnergyContainer> found = new ArrayList<>();
         for (var part : getParts()) {
             for (var list : part.getRecipeHandlers()) {

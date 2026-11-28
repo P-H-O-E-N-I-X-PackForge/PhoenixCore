@@ -30,8 +30,16 @@ public class OmniPackKeybind {
             GLFW.GLFW_KEY_B,
             "key.categories.gregpacks");
 
+    public static final KeyMapping RESTOCK_HOTBAR = new KeyMapping(
+            "key.gregpacks.restock_hotbar",
+            KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_UNKNOWN,
+            "key.categories.gregpacks");
+
     public static void register(RegisterKeyMappingsEvent event) {
         event.register(OPEN_PACK);
+        event.register(RESTOCK_HOTBAR);
     }
 
     @SubscribeEvent
@@ -50,6 +58,11 @@ public class OmniPackKeybind {
             if (!Arrays.equals(keys, lastKeys)) {
                 lastKeys = keys.clone();
                 PacketDistributor.sendToServer(new CPacketKeyState(keys));
+            }
+
+            while (RESTOCK_HOTBAR.consumeClick()) {
+                PacketDistributor.sendToServer(new net.phoenix.core.integration.gregpacks.network.CPacketPackAction(
+                        net.phoenix.core.integration.gregpacks.common.PackActions.RESTOCK));
             }
 
             while (OPEN_PACK.consumeClick()) {

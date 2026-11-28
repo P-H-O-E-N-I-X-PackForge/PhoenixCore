@@ -15,6 +15,21 @@ public class GregPacksLangHandler {
 
         provider.add("container.gregpacks.tab.inventory", "Omnipack Inventory");
         provider.add("container.gregpacks.tab.upgrades", "Upgrade Modules");
+        provider.add("container.gregpacks.tab.crafting", "Crafting");
+        provider.add("container.gregpacks.tab.jetpack", "Jetpack Settings");
+        provider.add("container.gregpacks.tab.magnet", "Magnet Settings");
+        provider.add("item.gregpacks.module.tooltip.item_slots", "§6Item Slot Increase:§r %s slots");
+        provider.add("item.gregpacks.module.tooltip.fluid_multiplier", "§9Fluid Capacity Multiplier:§r %sx");
+        provider.add("item.gregpacks.module.tooltip.energy_multiplier", "§cEnergy Capacity Multiplier:§r %sx");
+        provider.add("item.gregpacks.module.tooltip.energy_cost", "§cEnergy Consumption:§r %s EU/t");
+        provider.add("item.gregpacks.module.tooltip.magnet_radius", "§bPickup Radius:§r %s blocks");
+        provider.add("item.gregpacks.module.tooltip.filter_active", "§aFiltering Active");
+        provider.add("item.gregpacks.module.tooltip.filter_inactive", "§7Filtering Inactive");
+        provider.add("item.gregpacks.module.tooltip.jetpack_ascend", "§cAscending:§r %s EU/t");
+        provider.add("item.gregpacks.module.tooltip.jetpack_hover", "§cHovering:§r %s EU/t");
+        provider.add("message.gregpacks.module_limit",
+                "§cOnly one module of this type can be installed in an OmniPack.");
+        provider.add("message.gregpacks.pack_equipped", "Omnipack equipped to your back slot");
         provider.add("container.gregpacks.omnipack", "OmniPack Inventory");
         provider.add("container.gregpacks.upgrades", "Upgrade Modules");
 
@@ -63,6 +78,7 @@ public class GregPacksLangHandler {
                 "\"Some problems fixed, missing tools in pack!\"");
 
         provider.add("key.gregpacks.open_omnipack", "Open OmniPack Inventory");
+        provider.add("key.gregpacks.restock_hotbar", "Restock Hotbar From OmniPack");
         provider.add("key.category.gregpacks", "GregPacks");
 
         provider.add("gregpacks.jade.energy", "Energy: %s / %s EU");

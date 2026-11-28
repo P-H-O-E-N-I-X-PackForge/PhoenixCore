@@ -26,10 +26,15 @@ import top.theillusivec4.curios.api.type.capability.ICurioItem;
 
 import java.util.List;
 
-public class OmniPackBlockItem extends BlockItem implements ICurioItem {
+public class OmniPackBlockItem extends BlockItem implements ICurioItem, net.minecraft.world.item.Equipable {
 
     public OmniPackBlockItem(OmniPackBlock block, Properties properties) {
         super(block, properties);
+    }
+
+    @Override
+    public net.minecraft.world.entity.EquipmentSlot getEquipmentSlot() {
+        return net.minecraft.world.entity.EquipmentSlot.CHEST;
     }
 
     @Override

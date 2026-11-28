@@ -154,12 +154,14 @@ public class HighPressurePlasmaArcFurnaceMachine extends WorkableElectricMultibl
     @Override
     public void formStructure(@org.jetbrains.annotations.NotNull String substructureName) {
         super.formStructure(substructureName);
+        plasmaTankCache = null;
         shieldHandler.updateSubscription();
     }
 
     @Override
     public void invalidateStructure(@org.jetbrains.annotations.NotNull String substructureName) {
         super.invalidateStructure(substructureName);
+        plasmaTankCache = null;
         shieldHandler.updateSubscription();
     }
 
@@ -319,6 +321,7 @@ public class HighPressurePlasmaArcFurnaceMachine extends WorkableElectricMultibl
         if (this.consumptionTimer % (activeBoost == null ? 1 : activeBoost.ticksPerConsumption()) == 0) {
             isPlasmaBoosted = false;
             activeBoost = null;
+            activeBoostFluid = null;
 
             for (var entry : PLASMA_BOOSTS.entrySet()) {
                 var fluid = entry.getKey();
@@ -327,6 +330,7 @@ public class HighPressurePlasmaArcFurnaceMachine extends WorkableElectricMultibl
                 if (tryConsumePlasmaFromHatch(fluid, boost.consumeAmount())) {
                     isPlasmaBoosted = true;
                     activeBoost = boost;
+                    activeBoostFluid = fluid;
                     break;
                 }
             }
@@ -343,13 +347,7 @@ public class HighPressurePlasmaArcFurnaceMachine extends WorkableElectricMultibl
     @Override
     public boolean isWorkingEnabled() {
         if (this.isPlasmaBoosted && this.activeBoost != null) {
-            net.minecraft.world.level.material.Fluid currentFluid = null;
-            for (var entry : PLASMA_BOOSTS.entrySet()) {
-                if (entry.getValue().equals(this.activeBoost)) {
-                    currentFluid = entry.getKey();
-                    break;
-                }
-            }
+            var currentFluid = this.activeBoostFluid;
             if (currentFluid == null || !hasPlasmaInHatch(currentFluid, this.activeBoost.consumeAmount())) {
                 return false;
             }
@@ -357,30 +355,38 @@ public class HighPressurePlasmaArcFurnaceMachine extends WorkableElectricMultibl
         return super.isWorkingEnabled();
     }
 
+    private Fluid activeBoostFluid = null;
+    private java.util.List<NotifiableFluidTank> plasmaTankCache = null;
+
+    private java.util.List<NotifiableFluidTank> plasmaTanks() {
+        var cached = plasmaTankCache;
+        if (cached != null) return cached;
+        var tanks = new java.util.ArrayList<NotifiableFluidTank>();
+        for (var part : getParts()) {
+            if (!(part instanceof PlasmaHatchPartMachine hatch)) continue;
+            for (var handlerList : hatch.getRecipeHandlers()) {
+                for (var cap : handlerList.getCapability(FluidRecipeCapability.CAP)) {
+                    tanks.add((NotifiableFluidTank) cap);
+                }
+            }
+        }
+        return plasmaTankCache = tanks;
+    }
+
     private boolean hasPlasmaInHatch(Fluid fluid, int requiredAmount) {
-        return getParts().stream()
-                .filter(PlasmaHatchPartMachine.class::isInstance)
-                .map(PlasmaHatchPartMachine.class::cast)
-                .flatMap(hatch -> hatch.getRecipeHandlers().stream())
-                .flatMap(handler -> handler.getCapability(FluidRecipeCapability.CAP).stream())
-                .map(cap -> (NotifiableFluidTank) cap)
-                .anyMatch(
-                        tank -> !tank.isEmpty() && ((FluidStack) tank.getContents().get(0)).getFluid().isSame(fluid) &&
-                                ((FluidStack) tank.getContents().get(0)).getAmount() >= requiredAmount);
+        for (var tank : plasmaTanks()) {
+            if (tank.isEmpty()) continue;
+            var stack = (FluidStack) tank.getContents().get(0);
+            if (stack.getFluid().isSame(fluid) && stack.getAmount() >= requiredAmount) return true;
+        }
+        return false;
     }
 
     private boolean tryConsumePlasmaFromHatch(Fluid fluid, int consumeAmount) {
-        for (var hatch : getParts().stream()
-                .filter(PlasmaHatchPartMachine.class::isInstance)
-                .map(PlasmaHatchPartMachine.class::cast)
-                .toList()) {
-
-            var tank = (NotifiableFluidTank) hatch.getRecipeHandlers().get(0)
-                    .getCapability(FluidRecipeCapability.CAP).get(0);
-
-            if (!tank.isEmpty() && ((FluidStack) tank.getContents().get(0)).getFluid().isSame(fluid) &&
-                    ((FluidStack) tank.getContents().get(0)).getAmount() >= consumeAmount) {
-
+        for (var tank : plasmaTanks()) {
+            if (tank.isEmpty()) continue;
+            var stack = (FluidStack) tank.getContents().get(0);
+            if (stack.getFluid().isSame(fluid) && stack.getAmount() >= consumeAmount) {
                 tank.drain(consumeAmount, IFluidHandler.FluidAction.EXECUTE);
                 return true;
             }

@@ -24,39 +24,27 @@ public class ShieldSensorHatchPartMachine extends SensorHatchPartMachine {
     @Override
     public int getOutputSignal(@Nullable Direction direction) {
         if (direction == getFrontFacing().getOpposite()) {
-            var controllers = getControllers().stream()
-                    .filter(ShieldedMachine.class::isInstance)
-                    .map(ShieldedMachine.class::cast)
-                    .toList();
-
-            if (controllers.isEmpty()) {
-                return 0;
-            } else {
-                ShieldedMachine controller = controllers.get(0);
-                ShieldTypes shield = controller.getShieldType();
-
-                int signal = (int) (15.0 * shield.shieldHealth / 1000.0);
-
-                return signal;
-            }
+            ShieldedMachine controller = firstShielded();
+            if (controller == null) return 0;
+            ShieldTypes shield = controller.getShieldType();
+            return (int) (15.0 * shield.shieldHealth / 1000.0);
         }
         return 0;
+    }
+
+    @Nullable
+    private ShieldedMachine firstShielded() {
+        for (var c : getControllers()) {
+            if (c instanceof ShieldedMachine shielded) return shielded;
+        }
+        return null;
     }
 
     @Override
     public void updateSignal() {
         super.updateSignal();
-        var controllers = getControllers().stream()
-                .filter(ShieldedMachine.class::isInstance)
-                .map(ShieldedMachine.class::cast)
-                .toList();
-
-        if (controllers.isEmpty()) {
-            setRenderShieldState(ShieldTypes.INACTIVE);
-        } else {
-            ShieldedMachine controller = controllers.get(0);
-            setRenderShieldState(controller.getShieldType());
-        }
+        ShieldedMachine controller = firstShielded();
+        setRenderShieldState(controller == null ? ShieldTypes.INACTIVE : controller.getShieldType());
     }
 
     private void setRenderShieldState(ShieldTypes type) {

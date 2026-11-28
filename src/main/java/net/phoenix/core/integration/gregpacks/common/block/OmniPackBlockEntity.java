@@ -37,6 +37,7 @@ public class OmniPackBlockEntity extends BlockEntity implements MenuProvider {
     private OmniPackInventory upgradeInventory;
     private FluidStack fluid = FluidStack.EMPTY;
     private long storedEU = 0L;
+    private net.phoenix.core.integration.gregpacks.common.energy.OmniPackGTEnergyContainer gtEnergyContainer;
 
     @Setter
     private boolean pickedUp = false;
@@ -49,64 +50,22 @@ public class OmniPackBlockEntity extends BlockEntity implements MenuProvider {
         this.packInventory = new OmniPackInventory(tier.defaultSlots);
         this.upgradeInventory = new OmniPackInventory(tier.defaultMaxUpgrades);
 
-        this.fluidHandler = new IFluidHandler() {
+        this.fluidHandler = new net.phoenix.core.integration.gregpacks.common.fluid.OmniPackFluidStorage() {
 
             @Override
-            public int getTanks() {
-                return 1;
-            }
-
-            @Override
-            public @NotNull FluidStack getFluidInTank(int tank) {
+            protected @NotNull FluidStack readFluid() {
                 return fluid != null ? fluid : FluidStack.EMPTY;
             }
 
             @Override
-            public int getTankCapacity(int tank) {
-                return (int) new UpgradeEffects(tier, upgradeInventory).totalFluidStorage;
+            protected void writeFluid(@NotNull FluidStack stack) {
+                fluid = stack;
+                setChanged();
             }
 
             @Override
-            public boolean isFluidValid(int tank, @NotNull FluidStack stack) {
-                return fluid.isEmpty() || fluid.isFluidEqual(stack);
-            }
-
-            @Override
-            public int fill(FluidStack resource, FluidAction action) {
-                if (resource.isEmpty()) return 0;
-                if (!fluid.isEmpty() && !fluid.isFluidEqual(resource)) return 0;
-                int space = getTankCapacity(0) - fluid.getAmount();
-                int filled = Math.min(space, resource.getAmount());
-                if (filled <= 0) return 0;
-                if (action.execute()) {
-                    if (fluid.isEmpty()) {
-                        fluid = resource.copyWithAmount(filled);
-                    } else {
-                        fluid.setAmount(fluid.getAmount() + filled);
-                    }
-                    setChanged();
-                }
-                return filled;
-            }
-
-            @Override
-            public @NotNull FluidStack drain(FluidStack resource, FluidAction action) {
-                if (resource.isEmpty() || fluid.isEmpty() || !resource.isFluidEqual(fluid))
-                    return FluidStack.EMPTY;
-                return drain(resource.getAmount(), action);
-            }
-
-            @Override
-            public @NotNull FluidStack drain(int maxDrain, FluidAction action) {
-                if (fluid.isEmpty() || maxDrain <= 0) return FluidStack.EMPTY;
-                int drained = Math.min(fluid.getAmount(), maxDrain);
-                FluidStack result = fluid.copyWithAmount(drained);
-                if (action.execute()) {
-                    fluid.setAmount(fluid.getAmount() - drained);
-                    if (fluid.getAmount() <= 0) fluid = FluidStack.EMPTY;
-                    setChanged();
-                }
-                return result;
+            protected int capacity() {
+                return new UpgradeEffects(tier, upgradeInventory).totalFluidStorage;
             }
         };
     }
@@ -142,30 +101,48 @@ public class OmniPackBlockEntity extends BlockEntity implements MenuProvider {
         return fluidHandler;
     }
 
+    public net.phoenix.core.integration.gregpacks.common.energy.OmniPackGTEnergyContainer getGtEnergyContainer() {
+        if (gtEnergyContainer == null) {
+            gtEnergyContainer = new net.phoenix.core.integration.gregpacks.common.energy.OmniPackGTEnergyContainer(this,
+                    tier);
+        }
+        return gtEnergyContainer;
+    }
+
+    private static int toFe(long eu) {
+        long ratio = Math.max(1, com.gregtechceu.gtceu.config.ConfigHolder.INSTANCE.compat.energy.euToFeRatio);
+        if (eu > Integer.MAX_VALUE / ratio) return Integer.MAX_VALUE;
+        return (int) (eu * ratio);
+    }
+
     public IEnergyStorage getEnergyHandler() {
         return new IEnergyStorage() {
 
             @Override
             public int getEnergyStored() {
-                return (int) Math.min(storedEU, Integer.MAX_VALUE);
+                return toFe(storedEU);
             }
 
             @Override
             public int getMaxEnergyStored() {
-                return (int) Math.min(
-                        new UpgradeEffects(tier, upgradeInventory).totalEnergyStorage,
-                        Integer.MAX_VALUE);
+                return toFe(new UpgradeEffects(tier, upgradeInventory).totalEnergyStorage);
             }
 
             @Override
             public int receiveEnergy(int max, boolean sim) {
-                long space = (long) getMaxEnergyStored() - storedEU;
-                int accepted = (int) Math.min(space, max);
-                if (!sim && accepted > 0) {
-                    storedEU += accepted;
+                long cap = new UpgradeEffects(tier, upgradeInventory).totalEnergyStorage;
+                long space = cap - storedEU;
+                if (space <= 0 || max <= 0) return 0;
+
+                int feToEu = Math.max(1, com.gregtechceu.gtceu.config.ConfigHolder.INSTANCE.compat.energy.feToEuRatio);
+                long euAccepted = Math.min(space, max / feToEu);
+                if (euAccepted <= 0) return 0;
+
+                if (!sim) {
+                    storedEU += euAccepted;
                     setChanged();
                 }
-                return accepted;
+                return (int) (euAccepted * feToEu);
             }
 
             @Override
@@ -256,5 +233,10 @@ public class OmniPackBlockEntity extends BlockEntity implements MenuProvider {
 
     public long getStoredEU() {
         return storedEU;
+    }
+
+    public void setStoredEUDirect(long eu) {
+        this.storedEU = Math.max(0L, eu);
+        setChanged();
     }
 }

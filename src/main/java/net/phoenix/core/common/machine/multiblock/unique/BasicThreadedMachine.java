@@ -142,9 +142,9 @@ public class BasicThreadedMachine extends WorkableElectricMultiblockMachine {
             GTRecipe modifiedRecipe = modifier.apply(candidate.copy());
             if (modifiedRecipe == null) continue;
 
-            var chanceCaches = new HashMap<RecipeCapability<?>, Object2IntMap<?>>();
-
             if (!RecipeHelper.matchRecipe(this, modifiedRecipe).isSuccess()) continue;
+
+            var chanceCaches = new HashMap<RecipeCapability<?>, Object2IntMap<?>>();
 
             var result = RecipeHelper.handleRecipeIO(this, modifiedRecipe, IO.IN, chanceCaches);
             if (!result.isSuccess()) continue;

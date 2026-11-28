@@ -1,5 +1,8 @@
 package net.phoenix.core.integration.gregpacks.common;
 
+import com.gregtechceu.gtceu.api.capability.GTCapability;
+import com.gregtechceu.gtceu.api.capability.IElectricItem;
+
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -10,6 +13,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -22,6 +27,9 @@ import net.phoenix.core.integration.gregpacks.common.item.OmniPackItem;
 import net.phoenix.core.integration.gregpacks.common.item.OmniPackTier;
 import net.phoenix.core.integration.gregpacks.common.registry.OmniPackBlockItem;
 import net.phoenix.core.integration.gregpacks.common.upgrade.UpgradeEffects;
+import net.phoenix.core.integration.gregpacks.common.util.JetpackConfigHelper;
+import net.phoenix.core.integration.gregpacks.common.util.MagnetConfigHelper;
+import net.phoenix.core.integration.gregpacks.common.util.PackSettings;
 import net.phoenix.core.integration.gregpacks.network.CPacketKeyState;
 import net.phoenix.core.integration.gregpacks.network.SPacketJetpackThrust;
 import net.phoenix.core.util.StackNbt;
@@ -48,6 +56,7 @@ public class OmniPackTickHandler {
         ItemStack packStack = menu.getActiveStack();
         if (packStack == null || packStack.isEmpty()) return;
 
+        if (menu.getCraftingContainer() != null) menu.getCraftingContainer().forceSave();
         menu.getPackInventory().saveToItem(packStack);
         menu.getUpgradeInventory().saveUpgradesToItem(packStack);
         player.getInventory().setChanged();
@@ -73,8 +82,14 @@ public class OmniPackTickHandler {
         boolean canJetpack = activeStack != null && !activeStack.isEmpty();
 
         if (activeStack == null || activeStack.isEmpty()) {
-            activeStack = findPackInInventory(player);
-            canJetpack = false;
+            ItemStack chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+            if (getTier(chest) != null) {
+                activeStack = chest;
+                canJetpack = true;
+            } else {
+                activeStack = findPackInInventory(player);
+                canJetpack = false;
+            }
         }
 
         if (activeStack == null || activeStack.isEmpty()) return;
@@ -85,13 +100,155 @@ public class OmniPackTickHandler {
         OmniPackInventory upgInv = OmniPackInventory.fromUpgradeItem(activeStack, tier.defaultMaxUpgrades);
         UpgradeEffects effects = new UpgradeEffects(tier, upgInv);
 
-        if (effects.magnetRadius > 0) applyMagnet(player, level, effects.magnetRadius);
-
-        if (player.tickCount % TICK_INTERVAL == 0) {
-            if (effects.hasFeeding) applyFeeding(player, activeStack, effects);
+        if (effects.magnetRadius > 0 && PackSettings.isEnabled(activeStack, PackSettings.Module.MAGNET)) {
+            applyMagnet(player, level, effects.magnetRadius, effects.magnetModule);
         }
 
-        if (canJetpack) applyJetpack(player, activeStack, effects);
+        if (player.tickCount % TICK_INTERVAL == 0) {
+            if (effects.hasFeeding && PackSettings.isEnabled(activeStack, PackSettings.Module.FEEDING)) {
+                applyFeeding(player, activeStack, effects);
+            }
+        }
+
+        if (PackSettings.isEnabled(activeStack, PackSettings.Module.CHARGING)) {
+            applyBatteryPull(player, activeStack, effects);
+        }
+        OmniPackMenu openMenu = null;
+        if (player.containerMenu instanceof OmniPackMenu opm && opm.getSourceBlockEntity() == null &&
+                opm.getActiveStack() == activeStack) {
+            openMenu = opm;
+        }
+        if (PackSettings.isEnabled(activeStack, PackSettings.Module.CHARGING)) {
+            applyCharging(activeStack, effects, openMenu);
+        }
+
+        if (canJetpack && PackSettings.isEnabled(activeStack, PackSettings.Module.JETPACK))
+            applyJetpack(player, activeStack, effects, upgInv);
+    }
+
+    private static void applyBatteryPull(Player player, ItemStack packStack, UpgradeEffects effects) {
+        long cap = effects.totalEnergyStorage;
+        if (cap <= 0) return;
+
+        long stored = getStoredEU(packStack);
+        if (stored >= cap) return;
+
+        var energyCfg = com.gregtechceu.gtceu.config.ConfigHolder.INSTANCE.compat.energy;
+        boolean feEnabled = energyCfg.enableFEConverters;
+        int feToEu = Math.max(1, energyCfg.feToEuRatio);
+
+        net.minecraft.world.entity.player.Inventory inv = player.getInventory();
+        boolean dirty = false;
+
+        for (int pass = 0; pass < 2 && stored < cap; pass++) {
+            List<ItemStack> list = pass == 0 ? inv.items : inv.offhand;
+            for (ItemStack stack : list) {
+                if (stored >= cap) break;
+                if (stack.isEmpty() || getTier(stack) != null) continue;
+
+                IElectricItem electric = stack.getCapability(GTCapability.CAPABILITY_ELECTRIC_ITEM);
+                if (electric != null) {
+                    if (electric.canProvideChargeExternally()) {
+                        long pulled = electric.discharge(cap - stored, Integer.MAX_VALUE, false, true, false);
+                        if (pulled > 0) {
+                            stored += pulled;
+                            dirty = true;
+                        }
+                    }
+                    continue;
+                }
+
+                if (!feEnabled) continue;
+                IEnergyStorage fe = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+                if (fe == null || !fe.canExtract()) continue;
+
+                long euWanted = Math.min(cap - stored, Integer.MAX_VALUE / feToEu);
+                int available = fe.extractEnergy((int) (euWanted * feToEu), true);
+                long euGained = available / feToEu;
+                if (euGained <= 0) continue;
+
+                int extracted = fe.extractEnergy((int) (euGained * feToEu), false);
+                long gained = extracted / feToEu;
+                if (gained > 0) {
+                    stored += gained;
+                    dirty = true;
+                }
+            }
+        }
+
+        if (dirty) {
+            setStoredEU(packStack, stored, cap);
+            inv.setChanged();
+        }
+    }
+
+    private static void applyCharging(ItemStack packStack, UpgradeEffects effects, OmniPackMenu openMenu) {
+        long cap = effects.totalEnergyStorage;
+        if (cap <= 0) return;
+
+        long stored = getStoredEU(packStack);
+        if (stored <= 0) return;
+
+        var energyCfg = com.gregtechceu.gtceu.config.ConfigHolder.INSTANCE.compat.energy;
+        boolean feEnabled = energyCfg.enableFEConverters;
+        int euToFe = Math.max(1, energyCfg.euToFeRatio);
+
+        OmniPackInventory packInv = openMenu != null ? openMenu.getPackInventory() :
+                OmniPackInventory.fromItem(packStack, effects.totalSlots);
+
+        boolean dirty = false;
+
+        for (int i = 0; i < packInv.getContainerSize(); i++) {
+            if (stored <= 0) break;
+            ItemStack content = packInv.getItem(i);
+            if (content.isEmpty()) continue;
+
+            IElectricItem electric = content.getCapability(GTCapability.CAPABILITY_ELECTRIC_ITEM);
+            if (electric != null) {
+
+                if (!electric.canProvideChargeExternally() && electric.chargeable()) {
+                    long charged = electric.charge(Math.min(stored, electric.getTransferLimit()), Integer.MAX_VALUE,
+                            false, false);
+                    if (charged > 0) {
+                        stored -= charged;
+                        dirty = true;
+                    }
+                }
+                continue;
+            }
+
+            if (!feEnabled) continue;
+            IEnergyStorage fe = content.getCapability(Capabilities.EnergyStorage.ITEM);
+            if (fe == null || fe.canExtract() || !fe.canReceive()) continue;
+
+            long euBudget = Math.min(stored, Integer.MAX_VALUE / euToFe);
+            int accepted = fe.receiveEnergy((int) (euBudget * euToFe), true);
+            long euUsed = accepted / euToFe;
+            if (euUsed <= 0) continue;
+
+            int sent = fe.receiveEnergy((int) (euUsed * euToFe), false);
+            long used = Math.min(stored, (sent + euToFe - 1L) / euToFe);
+            if (used > 0) {
+                stored -= used;
+                dirty = true;
+            }
+        }
+
+        if (dirty) {
+            packInv.saveToItem(packStack);
+            setStoredEU(packStack, stored, cap);
+            if (openMenu != null) openMenu.broadcastChanges();
+        }
+    }
+
+    public static ItemStack findActivePack(Player player) {
+        ItemStack worn = findPackInCurios(player);
+        if (worn != null && !worn.isEmpty()) return worn;
+        return findPackInInventory(player);
+    }
+
+    public static OmniPackTier packTier(ItemStack stack) {
+        return getTier(stack);
     }
 
     private static ItemStack findPackInInventory(Player player) {
@@ -118,12 +275,14 @@ public class OmniPackTickHandler {
                 .orElse(ItemStack.EMPTY);
     }
 
-    private static void applyMagnet(Player player, Level level, int radius) {
+    private static void applyMagnet(Player player, Level level, int radius, ItemStack magnetModule) {
+        java.util.function.Predicate<ItemStack> filter = MagnetConfigHelper.filterOf(magnetModule);
         AABB area = player.getBoundingBox().inflate(radius);
         List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class, area);
         for (ItemEntity entity : items) {
             if (entity.hasPickUpDelay()) continue;
             if (getTier(entity.getItem()) != null) continue;
+            if (!filter.test(entity.getItem())) continue;
             entity.playerTouch(player);
         }
     }
@@ -147,7 +306,8 @@ public class OmniPackTickHandler {
         }
     }
 
-    private static void applyJetpack(Player player, ItemStack packStack, UpgradeEffects effects) {
+    private static void applyJetpack(Player player, ItemStack packStack, UpgradeEffects effects,
+                                     OmniPackInventory upgInv) {
         if (!effects.hasJetpack1 && !effects.hasJetpack2) return;
 
         boolean jumping = CPacketKeyState.isJumping(player);
@@ -161,6 +321,16 @@ public class OmniPackTickHandler {
         double thrustY = effects.hasJetpack2 ? 0.35 : 0.20;
         double capY = effects.hasJetpack2 ? 1.00 : 0.50;
         float speedH = effects.hasJetpack2 ? 0.35f : 0.14f;
+
+        if (effects.hasJetpack2) {
+            ItemStack module = JetpackConfigHelper.findModule(upgInv);
+            int speedSetting = JetpackConfigHelper.getSpeed(module);
+            int thrustSetting = JetpackConfigHelper.getThrust(module);
+            thrustY *= thrustSetting / 3.0;
+            capY *= thrustSetting / 3.0;
+            speedH *= speedSetting / 3.0f;
+            baseCost = JetpackConfigHelper.ascendCost(cfg.jetpackModule2EUCost, speedSetting, thrustSetting);
+        }
 
         long storedEU = getStoredEU(packStack);
 

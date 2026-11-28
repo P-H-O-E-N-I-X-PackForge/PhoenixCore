@@ -38,6 +38,15 @@ public class CPacketOpenOmniPack implements CustomPacketPayload {
             ServerPlayer player = ((net.minecraft.server.level.ServerPlayer) ctx.player());
             if (player == null) return;
 
+            var playerInv = player.getInventory();
+            int chestIndex = playerInv.items.size() + net.minecraft.world.entity.EquipmentSlot.CHEST.getIndex();
+            ItemStack chestStack = playerInv.getItem(chestIndex);
+            OmniPackTier chestTier = getTier(chestStack);
+            if (chestTier != null) {
+                OpenPackHelper.open(player, chestStack, chestTier, chestIndex);
+                return;
+            }
+
             if (net.neoforged.fml.ModList.get().isLoaded("curios")) {
                 top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).ifPresent(inv -> {
                     var slots = inv.getCurios();

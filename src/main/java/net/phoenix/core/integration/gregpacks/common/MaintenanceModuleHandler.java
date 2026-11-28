@@ -42,6 +42,7 @@ public class MaintenanceModuleHandler {
                         OmniPackInventory.fromUpgradeItem(packStack, tier.defaultMaxUpgrades)).totalSlots);
 
         boolean allFixed = true;
+        boolean changed = false;
         for (int i = 0; i < 6; i++) {
             if (((problems >> i) & 1) == 1) continue;
 
@@ -52,11 +53,12 @@ public class MaintenanceModuleHandler {
                 continue;
             }
             hatch.setMaintenanceFixed(i);
-            toolFound.setDamageValue(toolFound.getDamageValue() + 1);
-            if (toolFound.getDamageValue() >= toolFound.getMaxDamage()) {
-                toolFound = ItemStack.EMPTY;
-            }
+
+            ToolHelper.damageItem(toolFound, player, 1);
+            changed = true;
         }
+
+        if (changed) packInv.saveToItem(packStack);
 
         boolean anyToolFound = false;
         for (int i = 0; i < 6; i++) {
@@ -130,7 +132,9 @@ public class MaintenanceModuleHandler {
         OmniPackTier tier = getTier(stack);
         if (tier == null) return false;
         OmniPackInventory upgInv = OmniPackInventory.fromUpgradeItem(stack, tier.defaultMaxUpgrades);
-        return new UpgradeEffects(tier, upgInv).hasMaintenance;
+        return new UpgradeEffects(tier, upgInv).hasMaintenance &&
+                net.phoenix.core.integration.gregpacks.common.util.PackSettings.isEnabled(stack,
+                        net.phoenix.core.integration.gregpacks.common.util.PackSettings.Module.MAINTENANCE);
     }
 
     private static OmniPackTier getTier(ItemStack stack) {

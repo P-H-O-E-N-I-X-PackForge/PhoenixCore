@@ -32,6 +32,10 @@ public class GregPacksCapabilityHandler {
                     (level, pos, state, be, side) -> be instanceof OmniPackBlockEntity pack ?
                             pack.getFluidHandler() : null,
                     block);
+            event.registerBlock(com.gregtechceu.gtceu.api.capability.GTCapability.CAPABILITY_ENERGY_CONTAINER,
+                    (level, pos, state, be, side) -> be instanceof OmniPackBlockEntity pack ?
+                            pack.getGtEnergyContainer() : null,
+                    block);
             event.registerBlock(Capabilities.EnergyStorage.BLOCK,
                     (level, pos, state, be, side) -> be instanceof OmniPackBlockEntity pack ?
                             pack.getEnergyHandler() : null,

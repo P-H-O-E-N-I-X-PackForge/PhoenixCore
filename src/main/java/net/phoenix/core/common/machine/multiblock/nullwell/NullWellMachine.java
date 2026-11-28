@@ -202,24 +202,52 @@ public class NullWellMachine extends MultiblockControllerMachine implements IMui
     @Override
     public void formStructure(String substructureName) {
         super.formStructure(substructureName);
+        clearHatchCache();
         tickHandler.updateSubscription();
     }
 
     @Override
     public void invalidateStructure(String substructureName) {
         super.invalidateStructure(substructureName);
+        clearHatchCache();
         tickHandler.updateSubscription();
     }
 
+    private List<FluidHatchPartMachine> cachedInputHatches;
+    private List<IEnergyContainer> cachedEnergyIn;
+    private List<IEnergyContainer> cachedEnergyOut;
+    private List<ItemBusPartMachine> cachedOutputBuses;
+
+    private void clearHatchCache() {
+        cachedInputHatches = null;
+        cachedEnergyIn = null;
+        cachedEnergyOut = null;
+        cachedOutputBuses = null;
+    }
+
     private List<FluidHatchPartMachine> inputHatches() {
+        var cached = cachedInputHatches;
+        if (cached != null) return cached;
         List<FluidHatchPartMachine> found = new ArrayList<>();
         for (var part : getParts()) {
             if (part instanceof FluidHatchPartMachine hatch && hatch.tank.getHandlerIO() == IO.IN) found.add(hatch);
         }
-        return found;
+        return cachedInputHatches = found;
     }
 
     private List<IEnergyContainer> energyHatches(IO io) {
+        if (io == IO.IN) {
+            var cached = cachedEnergyIn;
+            return cached != null ? cached : (cachedEnergyIn = scanEnergyHatches(io));
+        }
+        if (io == IO.OUT) {
+            var cached = cachedEnergyOut;
+            return cached != null ? cached : (cachedEnergyOut = scanEnergyHatches(io));
+        }
+        return scanEnergyHatches(io);
+    }
+
+    private List<IEnergyContainer> scanEnergyHatches(IO io) {
         List<IEnergyContainer> found = new ArrayList<>();
         for (var part : getParts()) {
             for (var list : part.getRecipeHandlers()) {
@@ -262,11 +290,13 @@ public class NullWellMachine extends MultiblockControllerMachine implements IMui
     }
 
     private List<ItemBusPartMachine> outputBuses() {
+        var cached = cachedOutputBuses;
+        if (cached != null) return cached;
         List<ItemBusPartMachine> found = new ArrayList<>();
         for (var part : getParts()) {
             if (part instanceof ItemBusPartMachine bus && bus.getInventory().getHandlerIO() == IO.OUT) found.add(bus);
         }
-        return found;
+        return cachedOutputBuses = found;
     }
 
     private static ItemStack condensateItem(net.minecraft.util.RandomSource random) {

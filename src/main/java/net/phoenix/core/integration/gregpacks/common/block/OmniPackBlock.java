@@ -2,6 +2,7 @@ package net.phoenix.core.integration.gregpacks.common.block;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -24,6 +25,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.phoenix.core.integration.gregpacks.common.inventory.OmniPackMenu;
 import net.phoenix.core.integration.gregpacks.common.item.OmniPackTier;
 import net.phoenix.core.util.StackNbt;
 
@@ -126,6 +128,8 @@ public class OmniPackBlock extends BaseEntityBlock {
                         buf.writeShort(realSlots);
                         buf.writeByte(tier.defaultMaxUpgrades);
                         buf.writeByte(tier.ordinal());
+                        buf.writeBoolean(effects.hasCrafting);
+                        buf.writeInt(-1);
                     });
         }
         return InteractionResult.SUCCESS;
@@ -141,6 +145,62 @@ public class OmniPackBlock extends BaseEntityBlock {
                 omniPackBE.setChanged();
             }
         }
+    }
+
+    @Override
+    public float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+        return 1.0F;
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof OmniPackBlockEntity be) {
+
+            closeOpenMenus((ServerLevel) level, be);
+
+            if (!player.isCreative()) {
+                ItemStack packItem = be.toItemStack();
+                be.setPickedUp(true);
+                level.removeBlock(pos, false);
+
+                boolean equipped = player.isShiftKeyDown() && equipInCuriosBack(player, packItem);
+                if (equipped && player instanceof ServerPlayer sp) {
+                    sp.displayClientMessage(Component.translatable("message.gregpacks.pack_equipped"), true);
+                }
+                if (!equipped && !player.getInventory().add(packItem)) {
+                    player.drop(packItem, false);
+                }
+            }
+        }
+
+        if (player.isCreative()) {
+            return super.playerWillDestroy(level, pos, state, player);
+        }
+        return state;
+    }
+
+    private static void closeOpenMenus(ServerLevel level, OmniPackBlockEntity be) {
+        for (ServerPlayer sp : level.players()) {
+            if (sp.containerMenu instanceof OmniPackMenu menu && menu.getSourceBlockEntity() == be) {
+                sp.closeContainer();
+            }
+        }
+    }
+
+    private static boolean equipInCuriosBack(Player player, ItemStack pack) {
+        if (!net.neoforged.fml.ModList.get().isLoaded("curios")) return false;
+        return top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).map(inv -> {
+            var handler = inv.getCurios().get("back");
+            if (handler == null) return false;
+            var stacks = handler.getStacks();
+            for (int i = 0; i < stacks.getSlots(); i++) {
+                if (stacks.getStackInSlot(i).isEmpty()) {
+                    stacks.setStackInSlot(i, pack);
+                    return true;
+                }
+            }
+            return false;
+        }).orElse(false);
     }
 
     @Override

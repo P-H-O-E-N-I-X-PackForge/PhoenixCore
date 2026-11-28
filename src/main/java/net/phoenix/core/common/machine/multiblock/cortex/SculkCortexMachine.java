@@ -178,16 +178,32 @@ public class SculkCortexMachine extends MultiblockControllerMachine {
     @Override
     public void formStructure(String substructureName) {
         super.formStructure(substructureName);
+        hatchCacheClear();
         tickHandler.updateSubscription();
     }
 
     @Override
     public void invalidateStructure(String substructureName) {
         super.invalidateStructure(substructureName);
+        hatchCacheClear();
         tickHandler.updateSubscription();
     }
 
+    private final java.util.EnumMap<IO, List<IEnergyContainer>> energyCache = new java.util.EnumMap<>(IO.class);
+    private final java.util.EnumMap<IO, List<ItemBusPartMachine>> busCache = new java.util.EnumMap<>(IO.class);
+
+    private void hatchCacheClear() {
+        energyCache.clear();
+        busCache.clear();
+    }
+
     private List<IEnergyContainer> energyHatches(IO io) {
+        var cached = energyCache.get(io);
+        if (cached == null) energyCache.put(io, cached = scanEnergyHatches(io));
+        return cached;
+    }
+
+    private List<IEnergyContainer> scanEnergyHatches(IO io) {
         List<IEnergyContainer> found = new ArrayList<>();
         for (var part : getParts()) {
             for (var list : part.getRecipeHandlers()) {
@@ -212,6 +228,12 @@ public class SculkCortexMachine extends MultiblockControllerMachine {
     }
 
     private List<ItemBusPartMachine> buses(IO io) {
+        var cached = busCache.get(io);
+        if (cached == null) busCache.put(io, cached = scanBuses(io));
+        return cached;
+    }
+
+    private List<ItemBusPartMachine> scanBuses(IO io) {
         List<ItemBusPartMachine> found = new ArrayList<>();
         for (var part : getParts()) {
             if (part instanceof ItemBusPartMachine bus && bus.getInventory().getHandlerIO() == io) found.add(bus);

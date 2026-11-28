@@ -2,25 +2,35 @@ package net.phoenix.core.integration.gregpacks.common.item;
 
 public enum UpgradeType {
 
-    ITEM_CAPACITY_I,
-    ITEM_CAPACITY_II,
-    ITEM_CAPACITY_III,
+    ITEM_CAPACITY_I(UpgradeCategory.ITEM_CAPACITY),
+    ITEM_CAPACITY_II(UpgradeCategory.ITEM_CAPACITY),
+    ITEM_CAPACITY_III(UpgradeCategory.ITEM_CAPACITY),
 
-    FLUID_CAPACITY_I,
-    FLUID_CAPACITY_II,
-    FLUID_CAPACITY_III,
+    FLUID_CAPACITY_I(UpgradeCategory.FLUID_CAPACITY),
+    FLUID_CAPACITY_II(UpgradeCategory.FLUID_CAPACITY),
+    FLUID_CAPACITY_III(UpgradeCategory.FLUID_CAPACITY),
 
-    ENERGY_CAPACITY_I,
-    ENERGY_CAPACITY_II,
-    ENERGY_CAPACITY_III,
+    ENERGY_CAPACITY_I(UpgradeCategory.ENERGY_CAPACITY),
+    ENERGY_CAPACITY_II(UpgradeCategory.ENERGY_CAPACITY),
+    ENERGY_CAPACITY_III(UpgradeCategory.ENERGY_CAPACITY),
 
-    MAGNET_I,
-    MAGNET_II,
-    FEEDING,
-    MAINTENANCE,
+    MAGNET_I(UpgradeCategory.MAGNET),
+    MAGNET_II(UpgradeCategory.MAGNET),
+    FEEDING(UpgradeCategory.FEEDING),
+    MAINTENANCE(UpgradeCategory.MAINTENANCE),
 
-    JETPACK_I,
-    JETPACK_II,
-    CRAFTING,
-    PROCESSING
+    JETPACK_I(UpgradeCategory.JETPACK),
+    JETPACK_II(UpgradeCategory.JETPACK),
+    CRAFTING(UpgradeCategory.CRAFTING),
+    PROCESSING(UpgradeCategory.PROCESSING);
+
+    private final UpgradeCategory category;
+
+    UpgradeType(UpgradeCategory category) {
+        this.category = category;
+    }
+
+    public UpgradeCategory category() {
+        return category;
+    }
 }

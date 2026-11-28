@@ -6,6 +6,7 @@ import net.phoenix.core.integration.gregpacks.common.inventory.OmniPackInventory
 import net.phoenix.core.integration.gregpacks.common.item.OmniPackTier;
 import net.phoenix.core.integration.gregpacks.common.item.UpgradeItem;
 import net.phoenix.core.integration.gregpacks.common.item.UpgradeType;
+import net.phoenix.core.integration.gregpacks.common.util.MagnetConfigHelper;
 
 import java.util.EnumSet;
 import java.util.Set;
@@ -18,6 +19,7 @@ public class UpgradeEffects {
     public final int totalFluidStorage;
     public final long totalEnergyStorage;
     public final int magnetRadius;
+    public final ItemStack magnetModule;
     public final boolean hasFeeding;
     public final boolean hasMaintenance;
     public final boolean hasJetpack1;
@@ -48,8 +50,10 @@ public class UpgradeEffects {
         if (installed.contains(UpgradeType.ENERGY_CAPACITY_III)) energyMultiplier *= cfg.energyModule3Bonus;
         this.totalEnergyStorage = (long) (tier.defaultEnergyStorage * energyMultiplier);
 
-        if (installed.contains(UpgradeType.MAGNET_II)) this.magnetRadius = cfg.magnetModule2Radius;
-        else if (installed.contains(UpgradeType.MAGNET_I)) this.magnetRadius = cfg.magnetModule1Radius;
+        this.magnetModule = MagnetConfigHelper.findModule(upgradeInventory);
+        if (installed.contains(UpgradeType.MAGNET_II)) {
+            this.magnetRadius = MagnetConfigHelper.getRange(magnetModule, cfg.magnetModule2Radius);
+        } else if (installed.contains(UpgradeType.MAGNET_I)) this.magnetRadius = cfg.magnetModule1Radius;
         else this.magnetRadius = 0;
 
         this.hasFeeding = installed.contains(UpgradeType.FEEDING);
