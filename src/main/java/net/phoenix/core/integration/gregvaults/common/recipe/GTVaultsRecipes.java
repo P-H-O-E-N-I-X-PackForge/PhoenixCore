@@ -49,8 +49,10 @@ public class GTVaultsRecipes {
                 VaultRegistry.VAULT_CORE_MK3.asStack(), "AhA", "BCB", "AwA", 'A', new MaterialEntry(plate, Titanium),
                 'B', new MaterialEntry(rodLong, Titanium), 'C', GTMachines.TITANIUM_CRATE.asStack());
 
+        net.minecraft.world.item.ItemStack wirelessTerminal = VaultRegistry.WIRELESS_VAULT_TERMINAL.asStack();
+        WirelessTerminalItem.setEmitterTier(wirelessTerminal, WirelessTerminalItem.EmitterTier.LV);
         VanillaRecipeHelper.addShapedRecipe(provider, true, PhoenixCore.id("wireless_vault_terminal"),
-                VaultRegistry.WIRELESS_VAULT_TERMINAL.asStack(), "AAA", "CBD", "EdE", 'A',
+                wirelessTerminal, "AAA", "CBD", "EdE", 'A',
                 new MaterialEntry(plate, Steel), 'B', new MaterialEntry(plate, Glass), 'C', GTItems.EMITTER_LV,
                 'D', GTItems.SENSOR_LV, 'E', new MaterialEntry(screw, Steel));
 
@@ -58,7 +60,6 @@ public class GTVaultsRecipes {
                 VaultRegistry.VAULT_INTERFACE.asStack(), "w", "B", "A", 'A', GTBlocks.BRONZE_HULL,
                 'B', new MaterialEntry(pipeNormalFluid, Bronze));
 
-        addEmitterUpgrade(provider, WirelessTerminalItem.EmitterTier.LV, GTItems.EMITTER_LV.get());
         addEmitterUpgrade(provider, WirelessTerminalItem.EmitterTier.MV, GTItems.EMITTER_MV.get());
         addEmitterUpgrade(provider, WirelessTerminalItem.EmitterTier.HV, GTItems.EMITTER_HV.get());
         addEmitterUpgrade(provider, WirelessTerminalItem.EmitterTier.EV, GTItems.EMITTER_EV.get());

@@ -34,7 +34,7 @@ public class PackCraftingTransferInfo implements IRecipeTransferInfo<OmniPackMen
 
     @Override
     public boolean canHandle(OmniPackMenu container, RecipeHolder<CraftingRecipe> recipe) {
-        return container.getCraftingGridStart() >= 0;
+        return container.getCraftingGridStart() >= 0 && container.hasCrafting();
     }
 
     @Override

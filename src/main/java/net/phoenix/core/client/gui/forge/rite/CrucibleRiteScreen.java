@@ -5,6 +5,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.phoenix.core.client.gui.forge.RiteUi;
 import net.phoenix.core.rebirth.Capstone;
 import net.phoenix.core.rebirth.rite.CrucibleRite;
 import net.phoenix.core.rebirth.rite.S2CRitePacket;
@@ -127,8 +128,7 @@ public class CrucibleRiteScreen extends RiteScreen {
             int by = (int) (y0 - r - 34);
             boolean over = mx >= bx && mx < bx + 22 && my >= by && my < by + 18;
             float pulse = 0.7f + 0.3f * (float) Math.sin(seconds * 5f + i);
-            g.fill(bx, by, bx + 22, by + 18, over ? 0xFF_14403A : 0xFF_08201C);
-            border(g, bx, by, 22, 18, argb(0x6EF0C8, over ? 1f : pulse));
+            RiteUi.tile(g, bx, by, 22, 18, 0x6EF0C8, over, pulse);
             g.drawCenteredString(font, "+", bx + 11, by + 5, argb(0xFFFFFF, 1f));
             hits.add(new Hit(bx, by, 22, 18, () -> send(CrucibleRite.MERGE, idx)));
         }
@@ -136,8 +136,7 @@ public class CrucibleRiteScreen extends RiteScreen {
         int rx = (int) (cx() - rw / 2f);
         int ry = (int) (height * 0.66f);
         boolean over = mx >= rx && mx < rx + rw && my >= ry && my < ry + 18;
-        g.fill(rx, ry, rx + rw, ry + 18, over ? 0xFF_201A2A : 0xFF_0C0A14);
-        border(g, rx, ry, rw, 18, argb(0xB8A8D8, over ? 1f : 0.65f));
+        RiteUi.tile(g, rx, ry, rw, 18, 0xB8A8D8, over, 1f);
         g.drawCenteredString(font, "RESTART BATCH", rx + rw / 2, ry + 5, argb(0xE8E0F4, 0.95f));
         hits.add(new Hit(rx, ry, rw, 18, () -> send(CrucibleRite.RESTART)));
     }

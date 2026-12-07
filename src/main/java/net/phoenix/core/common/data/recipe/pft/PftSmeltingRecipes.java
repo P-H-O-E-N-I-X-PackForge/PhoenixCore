@@ -99,6 +99,16 @@ public final class PftSmeltingRecipes {
         PftCooking.smelting(provider, "charcoal_from_green_archwood_log_smelting", "minecraft:charcoal",
                 "ars_nouveau:green_archwood_log");
 
+        for (String wood : new String[] { "phoenix", "sculk", "void", "sealed_a", "sealed_b", "brimwood", "cobalt",
+                "willow", "blackwood", "wisteria" }) {
+            PftCooking.smelting(provider, "charcoal_from_conflux_" + wood + "_log_smelting", "minecraft:charcoal",
+                    "phoenixconflux:" + wood + "_log");
+            PftCooking.smelting(provider, "charcoal_from_conflux_stripped_" + wood + "_log_smelting",
+                    "minecraft:charcoal", "phoenixconflux:" + wood + "_stripped_log");
+        }
+        PftCooking.smelting(provider, "charcoal_from_conflux_brimwood_magma_log_smelting", "minecraft:charcoal",
+                "phoenixconflux:brimwood_magma_log");
+
         PftCooking.smelting(provider, "steel_ingot_from_steel_dust_smelting", "gtceu:steel_ingot", "gtceu:steel_dust");
 
         PftCooking.smelting(provider, "roasted_peanut_from_peanut", "phoenixcore:roasted_peanut", "phoenixcore:peanut");

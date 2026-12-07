@@ -20,6 +20,20 @@ public class GregPacksNetwork {
         registrar.playToServer(CPacketJetpackConfig.TYPE, CPacketJetpackConfig.STREAM_CODEC,
                 CPacketJetpackConfig::handle);
 
+        registrar.playToServer(CPacketFeedingConfig.TYPE, CPacketFeedingConfig.STREAM_CODEC,
+                CPacketFeedingConfig::handle);
+
+        registrar.playToServer(CPacketVoidConfig.TYPE, CPacketVoidConfig.STREAM_CODEC, CPacketVoidConfig::handle);
+
+        registrar.playToServer(CPacketToolbeltSwap.TYPE, CPacketToolbeltSwap.STREAM_CODEC,
+                CPacketToolbeltSwap::handle);
+
+        registrar.playToServer(CPacketToolbeltConfig.TYPE, CPacketToolbeltConfig.STREAM_CODEC,
+                CPacketToolbeltConfig::handle);
+
+        registrar.playToServer(CPacketJetpackControl.TYPE, CPacketJetpackControl.STREAM_CODEC,
+                CPacketJetpackControl::handle);
+
         registrar.playToClient(SPacketFluidSync.TYPE, SPacketFluidSync.STREAM_CODEC, SPacketFluidSync::handle);
 
         registrar.playToClient(SPacketJetpackThrust.TYPE, SPacketJetpackThrust.STREAM_CODEC,

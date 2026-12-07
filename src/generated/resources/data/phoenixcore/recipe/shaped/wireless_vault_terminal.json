@@ -27,6 +27,11 @@
     "EdE"
   ],
   "result": {
+    "components": {
+      "minecraft:custom_data": {
+        "emitterTier": 1
+      }
+    },
     "count": 1,
     "id": "phoenixcore:wireless_vault_terminal"
   },

@@ -11,9 +11,12 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.phoenix.core.client.gui.forge.CineScreen;
+import net.phoenix.core.client.gui.forge.RiteShaders;
+import net.phoenix.core.client.gui.forge.RiteUi;
 import net.phoenix.core.common.machine.multiblock.nullwell.C2SNullWellPacket;
 import net.phoenix.core.common.machine.multiblock.nullwell.NullWellControls;
 import net.phoenix.core.common.machine.multiblock.nullwell.NullWellMachine;
+import net.phoenix.core.rebirth.Capstone;
 
 import java.util.Locale;
 
@@ -153,13 +156,24 @@ public class NullWellScreen extends CineScreen {
     }
 
     @Override
+    protected int backdropStyle() {
+        return RiteShaders.styleFor(Capstone.NULL_WELL);
+    }
+
+    @Override
+    protected float backdropStrength() {
+        return 0.3f;
+    }
+
+    @Override
     protected void drawUi(GuiGraphics g, int mx, int my, float ui) {
         fadePanel(g, true, ui);
         NullWellMachine m = machine();
         int x = 14;
         int w = panelW() - 28;
         int y = bar() + 14;
-        heading(g, "NULL WELL", x, y, ui);
+        RiteUi.plaque(g, font, "NULL WELL", x, y - 2, w, 20, RiteUi.frameFor(Capstone.NULL_WELL),
+                Capstone.NULL_WELL.color, ui);
         y += 20;
         if (m == null || !m.isFormed()) {
             g.drawString(font, "The structure is not formed.", x, y, argb(C_DIM, ui), false);
@@ -231,7 +245,7 @@ public class NullWellScreen extends CineScreen {
         g.fill(x, y, x + w, y + 4, argb(0x2A1E44, ui));
         g.fill(x, y, x + (int) (w * Mth.clamp(frac, 0f, 1f)), y + 4, argb(color, ui));
         if (mark >= 0f) g.fill(x + (int) (w * mark), y - 2, x + (int) (w * mark) + 1, y + 6, argb(C_GOLD, ui));
-        g.renderOutline(x, y, w, 4, argb(accent(), 0.4f * ui));
+        RiteUi.cutBorder(g, x, y, w, 4, 2, argb(accent(), 0.4f * ui));
     }
 
     private void slider(GuiGraphics g, String name, int index, int x, int y, int value, int color, float ui) {
@@ -241,7 +255,7 @@ public class NullWellScreen extends CineScreen {
         int ty = y + 13;
         g.fill(x, ty, x + sliderW, ty + 5, argb(0x160B26, ui));
         g.fill(x, ty, x + Math.round(sliderW * value / 100.0f), ty + 5, argb(color, 0.7f * ui));
-        g.renderOutline(x, ty, sliderW, 5, argb(accent(), 0.5f * ui));
+        RiteUi.cutBorder(g, x, ty, sliderW, 5, 2, argb(accent(), 0.5f * ui));
         int hx = x + Math.round(sliderW * value / 100.0f);
         g.fill(hx - 2, ty - 3, hx + 2, ty + 8, argb(color, ui));
         g.fill(hx - 1, ty - 2, hx + 1, ty + 7, argb(0xF0E8FF, ui));

@@ -1,11 +1,14 @@
 package net.phoenix.core.shop;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
+import net.minecraft.util.GsonHelper;
 import net.minecraft.world.item.ItemStack;
 import net.phoenix.core.shop.reward.ShopReward;
 import net.phoenix.core.shop.reward.ShopRewardTypes;
-import net.phoenix.core.util.StackNbt;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.DynamicOps;
 
 import java.util.List;
 import java.util.UUID;
@@ -47,33 +50,33 @@ public class ShopEntry {
         return new ShopEntry(UUID.randomUUID(), name, icon, cost, rewards, category);
     }
 
-    public CompoundTag save() {
-        CompoundTag tag = new CompoundTag();
-        tag.putUUID("id", id);
-        tag.putString("name", name);
-        tag.put("icon", StackNbt.saveStack(icon));
-        tag.putInt("cost", cost);
-        tag.putString("category", category);
-        if (!requires.isEmpty()) tag.putString("requires", requires);
-        ListTag rewardList = new ListTag();
-        for (ShopReward reward : rewards) rewardList.add(ShopRewardTypes.save(reward));
-        tag.put("rewards", rewardList);
-        return tag;
+    public JsonObject save(DynamicOps<JsonElement> ops) {
+        JsonObject json = new JsonObject();
+        json.addProperty("id", id.toString());
+        json.addProperty("name", name);
+        json.addProperty("category", category);
+        json.addProperty("cost", cost);
+        if (!requires.isEmpty()) json.addProperty("requires", requires);
+        json.add("icon", ShopJson.writeStack(icon, ops));
+        JsonArray rewardList = new JsonArray();
+        for (ShopReward reward : rewards) rewardList.add(ShopRewardTypes.save(reward, ops));
+        json.add("rewards", rewardList);
+        return json;
     }
 
-    public static ShopEntry load(CompoundTag tag) {
+    public static ShopEntry load(JsonObject json, DynamicOps<JsonElement> ops) {
         List<ShopReward> rewards = new java.util.ArrayList<>();
-        ListTag rewardList = tag.getList("rewards", 10);
-        for (int i = 0; i < rewardList.size(); i++) {
-            rewards.add(ShopReward.load(rewardList.getCompound(i)));
+        for (JsonElement reward : GsonHelper.getAsJsonArray(json, "rewards")) {
+            rewards.add(ShopRewardTypes.load(GsonHelper.convertToJsonObject(reward, "reward"), ops));
         }
+        String id = GsonHelper.getAsString(json, "id", "");
         return new ShopEntry(
-                tag.getUUID("id"),
-                tag.getString("name"),
-                StackNbt.loadStack(tag.getCompound("icon")),
-                tag.getInt("cost"),
+                id.isBlank() ? UUID.randomUUID() : UUID.fromString(id),
+                GsonHelper.getAsString(json, "name"),
+                ShopJson.readStack(json.get("icon"), ops),
+                GsonHelper.getAsInt(json, "cost"),
                 rewards,
-                tag.contains("category") ? tag.getString("category") : DEFAULT_CATEGORY,
-                tag.getString("requires"));
+                GsonHelper.getAsString(json, "category", DEFAULT_CATEGORY),
+                GsonHelper.getAsString(json, "requires", ""));
     }
 }

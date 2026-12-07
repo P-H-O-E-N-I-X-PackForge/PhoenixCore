@@ -135,6 +135,10 @@ public class PhoenixCore {
             modEventBus.addListener(this::clientSetup);
             modEventBus.addListener(this::registerMenuScreens);
             modEventBus.addListener(OmniPackKeybind::register);
+            modEventBus.addListener(
+                    (net.neoforged.neoforge.client.event.EntityRenderersEvent.AddLayers e) -> net.phoenix.core.integration.gregpacks.client.OmniPackChestplate
+                            .onAddLayers(e));
+            modEventBus.addListener(net.phoenix.core.integration.gregpacks.client.ToolbeltRadial::registerLayer);
             NeoForge.EVENT_BUS.register(OmniPackKeybind.class);
         }
 

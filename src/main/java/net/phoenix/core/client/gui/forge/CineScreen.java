@@ -57,6 +57,15 @@ public abstract class CineScreen extends Screen {
 
     protected abstract float introSeconds();
 
+    /** The animated backdrop style (see RiteShaders), or -1 for the plain gradient. */
+    protected int backdropStyle() {
+        return -1;
+    }
+
+    protected float backdropStrength() {
+        return 0.55f;
+    }
+
     protected abstract String introTitle();
 
     protected abstract String introSub();
@@ -125,6 +134,9 @@ public abstract class CineScreen extends Screen {
         hits.clear();
 
         g.fillGradient(0, 0, width, height, 0xFF000000 | bgTop(), 0xFF000000 | bgBottom());
+        if (backdropStyle() >= 0) {
+            RiteShaders.draw(g, width, height, seconds, backdropStyle(), accent(), accent2(), backdropStrength());
+        }
         g.pose().pushPose();
         if (shake > 0f) {
             g.pose().translate((rng.nextFloat() - 0.5f) * 9f * shake, (rng.nextFloat() - 0.5f) * 6f * shake, 0);
@@ -249,14 +261,15 @@ public abstract class CineScreen extends Screen {
             int sx = left ? i : width - i - strip;
             g.fill(sx, 0, sx + strip, height, argb(0x050304, a));
         }
+        RiteUi.rail(g, left ? w - 6 : width - w + 6, 8, height - 8, !left, accent(), ui);
     }
 
     protected void heading(GuiGraphics g, String text, int x, int y, float ui) {
-        g.drawString(font, text, x, y, argb(accent(), ui), false);
-        g.fill(x, y + 10, x + font.width(text), y + 11, argb(accent(), ui * 0.5f));
+        RiteUi.header(g, font, text, x, y, panelW() - 2 * x, accent(), ui);
     }
 
     protected void stat(GuiGraphics g, String label, String value, int valueColor, int x, int y, float ui) {
+        g.fill(x - 5, y, x - 4, y + 19, argb(accent(), 0.5f * ui));
         g.drawString(font, label, x, y, argb(0x8C7A68, ui), false);
         g.drawString(font, value, x, y + 10, argb(valueColor, ui), false);
     }
@@ -264,9 +277,7 @@ public abstract class CineScreen extends Screen {
     protected void button(GuiGraphics g, int x, int y, int w, int h, String label, int mx, int my, boolean enabled,
                           float ui, Runnable action) {
         boolean over = enabled && mx >= x && mx < x + w && my >= y && my < y + h;
-        g.fill(x, y, x + w, y + h, over ? argb(accent(), 0.35f * ui) : argb(0x0C0806, 0.85f * ui));
-        g.renderOutline(x, y, w, h, argb(accent(), (enabled ? 0.85f : 0.2f) * ui));
-        g.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2, argb(enabled ? 0xFFEBD0 : 0x6A5A4A, ui));
+        RiteUi.button(g, font, x, y, w, h, label, over, enabled, accent(), ui);
         if (enabled && ui > 0.6f) hits.add(new Hit(x, y, w, h, action));
     }
 

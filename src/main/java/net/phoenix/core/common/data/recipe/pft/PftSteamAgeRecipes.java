@@ -222,6 +222,18 @@ public final class PftSteamAgeRecipes {
                 .duration(2)
                 .save();
 
+        PftCrafting.shaped(provider, "ulv_water_source_pftsteamagerecipes", "gtceu:ulv_water_source",
+                new String[] { "CRC", "GWG", "CGC" }, "C", "gtceu:ulv_machine_casing", "R",
+                "gtceu:magnetic_iron_rod", "G", "#c:glass_blocks", "W", "minecraft:water_bucket");
+
+        // Glowstone is gold and redstone, and there is no Nether to dig it from
+        PftRecipe.gt(provider, "mixer", "glowstone_dust")
+                .itemInputs("#c:dusts/redstone", "#c:dusts/gold")
+                .itemOutputs("1x minecraft:glowstone_dust")
+                .duration(100)
+                .EUt(16)
+                .save();
+
         PftCrafting.shapeless(provider, "clay_shapeless_pftsteamagerecipes", "minecraft:clay", "phoenixcore:dust",
                 "minecraft:water_bucket");
 

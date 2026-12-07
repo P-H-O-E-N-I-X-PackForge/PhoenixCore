@@ -1,0 +1,17 @@
+{
+  "blend": { "func": "add", "srcrgb": "srcalpha", "dstrgb": "one" },
+  "vertex": "phoenixcore:rite_backdrop",
+  "fragment": "phoenixcore:rite_backdrop",
+  "attributes": ["Position", "UV0"],
+  "samplers": [],
+  "uniforms": [
+    { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0] },
+    { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0] },
+    { "name": "Time", "type": "float", "count": 1, "values": [0.0] },
+    { "name": "Style", "type": "float", "count": 1, "values": [0.0] },
+    { "name": "Aspect", "type": "float", "count": 1, "values": [1.7] },
+    { "name": "Strength", "type": "float", "count": 1, "values": [1.0] },
+    { "name": "ColorA", "type": "float", "count": 3, "values": [1.0, 1.0, 1.0] },
+    { "name": "ColorB", "type": "float", "count": 3, "values": [1.0, 1.0, 1.0] }
+  ]
+}

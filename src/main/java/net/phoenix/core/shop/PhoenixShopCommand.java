@@ -30,7 +30,7 @@ public class PhoenixShopCommand {
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
 
-        dispatcher.register(
+        var shopNode = dispatcher.register(
                 Commands.literal("phoenixshop")
                         .executes(ctx -> run(ctx.getSource()))
                         .then(Commands.literal("seed")
@@ -45,26 +45,32 @@ public class PhoenixShopCommand {
                                                 .executes(ctx -> require(ctx.getSource(),
                                                         StringArgumentType.getString(ctx, "name"),
                                                         StringArgumentType.getString(ctx, "gate")))))));
+
+        dispatcher.register(Commands.literal("shop").redirect(shopNode));
     }
 
     private static int run(CommandSourceStack source) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         ServerLevel level = source.getLevel();
 
-        WorldShopData data = WorldShopData.get(level);
+        ShopStore data = ShopStore.get(level);
         PacketDistributor.sendToPlayer(player, new S2CShopSyncPacket(data.getEntries(), player));
         return 1;
     }
 
     private static int require(CommandSourceStack source, String name, String gate) {
-        WorldShopData data = WorldShopData.get(source.getLevel());
+        ShopStore data = ShopStore.get(source.getLevel());
         ShopEntry entry = data.getEntries().stream().filter(e -> e.name.equalsIgnoreCase(name)).findFirst()
                 .orElse(null);
         if (entry == null) {
             source.sendFailure(net.minecraft.network.chat.Component.literal("No shop entry is called '" + name + "'."));
             return 0;
         }
-        data.replaceEntry(entry.id, entry.withRequires(gate));
+        if (!data.replaceEntry(entry.id, entry.withRequires(gate))) {
+            source.sendFailure(net.minecraft.network.chat.Component
+                    .literal("Could not save config/phoenix_core/shop.json, see the log."));
+            return 0;
+        }
         C2SAddShopEntryPacket.broadcastSync(data);
         source.sendSuccess(() -> net.minecraft.network.chat.Component.literal(gate.isBlank() ?
                 "'" + name + "' is open to everyone." : "'" + name + "' now needs: " + gate), true);
@@ -88,7 +94,7 @@ public class PhoenixShopCommand {
 
     private static int seed(CommandSourceStack source) throws CommandSyntaxException {
         ServerLevel level = source.getLevel();
-        WorldShopData data = WorldShopData.get(level);
+        ShopStore data = ShopStore.get(level);
 
         for (Object[] example : EXAMPLE_ENTRIES) {
             String name = (String) example[0];
@@ -97,7 +103,11 @@ public class PhoenixShopCommand {
             String category = (String) example[3];
             List<net.phoenix.core.shop.reward.ShopReward> rewards = new ArrayList<>();
             rewards.add(new ItemShopReward(icon.copy()));
-            data.addEntry(ShopEntry.create(name, icon, cost, rewards, category));
+            if (!data.addEntry(ShopEntry.create(name, icon, cost, rewards, category))) {
+                source.sendFailure(net.minecraft.network.chat.Component
+                        .literal("Could not save config/phoenix_core/shop.json, see the log."));
+                return 0;
+            }
         }
 
         C2SAddShopEntryPacket.broadcastSync(data);

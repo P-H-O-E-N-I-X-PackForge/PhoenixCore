@@ -18,12 +18,14 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.phoenix.core.integration.gregpacks.common.OmniPackTickHandler;
+import net.phoenix.core.integration.gregpacks.common.energy.OmniPackCharger;
 import net.phoenix.core.integration.gregpacks.common.fluid.FluidNBTHelper;
 import net.phoenix.core.integration.gregpacks.common.inventory.OmniPackInventory;
 import net.phoenix.core.integration.gregpacks.common.inventory.OmniPackMenu;
 import net.phoenix.core.integration.gregpacks.common.item.OmniPackTier;
 import net.phoenix.core.integration.gregpacks.common.registry.GregPacksBlockEntities;
 import net.phoenix.core.integration.gregpacks.common.registry.GregPacksBlocks;
+import net.phoenix.core.integration.gregpacks.common.toolbelt.ToolbeltHelper;
 import net.phoenix.core.integration.gregpacks.common.upgrade.UpgradeEffects;
 import net.phoenix.core.util.StackNbt;
 
@@ -37,6 +39,8 @@ public class OmniPackBlockEntity extends BlockEntity implements MenuProvider {
     private OmniPackInventory upgradeInventory;
     private FluidStack fluid = FluidStack.EMPTY;
     private long storedEU = 0L;
+    private OmniPackInventory chargingInventory = new OmniPackInventory(OmniPackCharger.MAX_SLOTS);
+    private OmniPackInventory toolbeltInventory = new OmniPackInventory(ToolbeltHelper.SLOTS);
     private net.phoenix.core.integration.gregpacks.common.energy.OmniPackGTEnergyContainer gtEnergyContainer;
 
     @Setter
@@ -87,7 +91,8 @@ public class OmniPackBlockEntity extends BlockEntity implements MenuProvider {
             packInventory = resized;
         }
 
-        OmniPackMenu menu = new OmniPackMenu(windowId, playerInv, packInventory, upgradeInventory, tier);
+        OmniPackMenu menu = new OmniPackMenu(windowId, playerInv, packInventory, upgradeInventory,
+                chargingInventory, toolbeltInventory, tier);
         menu.setSourceBlockEntity(this);
         if (player instanceof ServerPlayer sp) menu.setServerPlayer(sp);
         return menu;
@@ -168,6 +173,8 @@ public class OmniPackBlockEntity extends BlockEntity implements MenuProvider {
 
         this.packInventory = OmniPackInventory.fromItem(stack, effects.totalSlots);
         this.upgradeInventory = OmniPackInventory.fromUpgradeItem(stack, tier.defaultMaxUpgrades);
+        this.chargingInventory = OmniPackInventory.fromChargingItem(stack, OmniPackCharger.MAX_SLOTS);
+        this.toolbeltInventory = OmniPackInventory.fromToolbeltItem(stack, ToolbeltHelper.SLOTS);
         this.storedEU = OmniPackTickHandler.getStoredEU(stack);
         this.fluid = FluidNBTHelper.getFluid(stack);
         setChanged();
@@ -177,6 +184,8 @@ public class OmniPackBlockEntity extends BlockEntity implements MenuProvider {
         ItemStack stack = new ItemStack(GregPacksBlocks.getItemForTier(tier));
         packInventory.saveToItem(stack);
         upgradeInventory.saveUpgradesToItem(stack);
+        chargingInventory.saveChargingToItem(stack);
+        toolbeltInventory.saveToolbeltToItem(stack);
 
         if (storedEU > 0) {
             OmniPackTickHandler.setStoredEU(stack, storedEU,
@@ -198,6 +207,8 @@ public class OmniPackBlockEntity extends BlockEntity implements MenuProvider {
         super.saveAdditional(tag, registries);
         tag.put("Items", packInventory.serializeToTag());
         tag.put("Upgrades", upgradeInventory.serializeToTag());
+        tag.put("ChargingItems", chargingInventory.serializeToTag());
+        tag.put("ToolbeltItems", toolbeltInventory.serializeToTag());
         if (storedEU > 0) tag.putLong("StoredEU", storedEU);
         if (!fluid.isEmpty()) tag.put("Fluid", StackNbt.saveFluid(fluid));
     }
@@ -205,8 +216,13 @@ public class OmniPackBlockEntity extends BlockEntity implements MenuProvider {
     @Override
     public void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        packInventory.deserializeFromTag(tag.getList("Items", 10));
         upgradeInventory.deserializeFromTag(tag.getList("Upgrades", 10));
+        // the pack holds more slots than its default when item capacity modules are installed, so size it first
+        int slots = new UpgradeEffects(tier, upgradeInventory).totalSlots;
+        if (packInventory.getContainerSize() != slots) packInventory = new OmniPackInventory(slots);
+        packInventory.deserializeFromTag(tag.getList("Items", 10));
+        chargingInventory.deserializeFromTag(tag.getList("ChargingItems", 10));
+        toolbeltInventory.deserializeFromTag(tag.getList("ToolbeltItems", 10));
         storedEU = tag.getLong("StoredEU");
         fluid = tag.contains("Fluid") ? StackNbt.loadFluid(tag.getCompound("Fluid")) : FluidStack.EMPTY;
     }
@@ -229,6 +245,28 @@ public class OmniPackBlockEntity extends BlockEntity implements MenuProvider {
 
     public OmniPackInventory getUpgradeInventory() {
         return upgradeInventory;
+    }
+
+    public OmniPackInventory getChargingInventory() {
+        return chargingInventory;
+    }
+
+    public OmniPackInventory getToolbeltInventory() {
+        return toolbeltInventory;
+    }
+
+    /** A placed pack with a charging module charges the items in its charging slots from its stored EU. */
+    public static void serverTick(net.minecraft.world.level.Level level, BlockPos pos, BlockState state,
+                                  OmniPackBlockEntity be) {
+        if (level.isClientSide || be.storedEU <= 0 || be.chargingInventory.isEmpty()) return;
+        UpgradeEffects effects = new UpgradeEffects(be.tier, be.upgradeInventory);
+        if (!effects.hasCharging || effects.chargeRatePerItem <= 0) return;
+        long used = OmniPackCharger.chargeSlots(be.chargingInventory, effects.chargingSlots, be.storedEU,
+                effects.chargeRatePerItem);
+        if (used > 0) {
+            be.storedEU -= used;
+            be.setChanged();
+        }
     }
 
     public long getStoredEU() {

@@ -14,6 +14,8 @@ import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.phoenix.chromatic_codes.api.ChromaticEffectsRegistry;
 import net.phoenix.conflux.client.render.MotionClock;
+import net.phoenix.core.client.gui.forge.RiteShaders;
+import net.phoenix.core.client.gui.forge.RiteUi;
 import net.phoenix.core.configs.PhoenixConfigs;
 import net.phoenix.core.shop.RewardSpec;
 import net.phoenix.core.shop.ShopEntry;
@@ -92,7 +94,7 @@ public class PhoenixShopScreen extends Screen {
 
     private final java.util.Map<java.util.UUID, Float> hoverStart = new java.util.HashMap<>();
 
-    private boolean settingsOpen = false;
+    private boolean confirmingDelete = false;
 
     private String warningEntryName = null;
     private float warningTimer = 0f;
@@ -175,44 +177,51 @@ public class PhoenixShopScreen extends Screen {
         int px = (vw - panelW) / 2;
         int py = (vh - panelH) / 2;
 
-        addRenderableWidget(Button.builder(Component.literal("Settings"), b -> {
-            settingsOpen = !settingsOpen;
-            rebuildShopWidgets();
-        }).bounds(px + panelW - 138, py + 6, 64, 16).build());
+        boolean minigameOn = PhoenixConfigs.INSTANCE == null || PhoenixConfigs.INSTANCE.shopMinigameEnabled;
+        addRenderableWidget(Button.builder(
+                Component.literal("Buy Minigame: " + (minigameOn ? "ON" : "OFF")), button -> {
+                    if (PhoenixConfigs.INSTANCE != null) {
+                        PhoenixConfigs.INSTANCE.shopMinigameEnabled = !PhoenixConfigs.INSTANCE.shopMinigameEnabled;
+                        if (PhoenixConfigs.CONFIG_HOLDER != null) PhoenixConfigs.CONFIG_HOLDER.save();
+                    }
+                    rebuildShopWidgets();
+                }).bounds(px + panelW - 128, py + 6, 120, 16).build());
 
-        if (settingsOpen) {
-            boolean minigameOn = PhoenixConfigs.INSTANCE == null || PhoenixConfigs.INSTANCE.shopMinigameEnabled;
-            addRenderableWidget(Button.builder(
-                    Component.literal("Buy Minigame: " + (minigameOn ? "ON" : "OFF")), b -> {
-                        if (PhoenixConfigs.INSTANCE != null) {
-                            PhoenixConfigs.INSTANCE.shopMinigameEnabled = !PhoenixConfigs.INSTANCE.shopMinigameEnabled;
-                            if (PhoenixConfigs.CONFIG_HOLDER != null) PhoenixConfigs.CONFIG_HOLDER.save();
-                        }
-                        rebuildShopWidgets();
-                    }).bounds(px + panelW - 138, py + 26, 130, 16).build());
-        }
-
-        boolean isOp = minecraft != null && minecraft.player != null && minecraft.player.hasPermissions(2);
-        if (isOp) {
-            addRenderableWidget(Button.builder(Component.literal(editing ? "Browse" : "+ Add Entry"), b -> {
-                editing = !editing;
-                if (!editing) {
-                    pendingRewards.clear();
-                    pendingIcon = ItemStack.EMPTY;
-                    editingEntryId = null;
-                    pendingName = "New Entry";
-                    pendingCostStr = "1";
-                    pendingCategory = ShopEntry.DEFAULT_CATEGORY;
-                }
+        if (isOp()) {
+            addRenderableWidget(Button.builder(Component.literal(editing ? "< Back" : "+ Add Entry"), button -> {
+                if (editing) closeEditor();
+                else editing = true;
                 rebuildShopWidgets();
             }).bounds(px + 8, py + 6, 90, 16).build());
         }
 
-        if (editing && isOp) {
+        if (editing && isOp()) {
             buildEditorWidgets(px, py, panelW);
         } else {
             buildBrowseWidgets(px, py, panelW, panelH);
         }
+    }
+
+    private void closeEditor() {
+        editing = false;
+        confirmingDelete = false;
+        pendingRewards.clear();
+        pendingIcon = ItemStack.EMPTY;
+        editingEntryId = null;
+        pendingName = "New Entry";
+        pendingCostStr = "1";
+        pendingCategory = ShopEntry.DEFAULT_CATEGORY;
+    }
+
+    // asks once before removing, the button turns into the confirmation
+    private void deleteEditedEntry() {
+        if (confirmingDelete) {
+            PacketDistributor.sendToServer(new C2SRemoveShopEntryPacket(editingEntryId));
+            closeEditor();
+        } else {
+            confirmingDelete = true;
+        }
+        rebuildShopWidgets();
     }
 
     private static final int CARD_COLS = 2;
@@ -267,7 +276,11 @@ public class PhoenixShopScreen extends Screen {
             boolean hover = mx >= tab.x() && mx < tab.x() + tab.w() && my >= tab.y() && my < tab.y() + tab.h();
             int bg = selected ? ((0xFF << 24) | (cBorder & 0xFFFFFF)) :
                     hover ? (blend(cPanel1, cPanel2, 0.5f) | 0xFF000000) : cPanel1;
-            g.fill(tab.x(), tab.y(), tab.x() + tab.w(), tab.y() + tab.h(), bg);
+            RiteUi.cutFill(g, tab.x(), tab.y(), tab.w(), tab.h(), 3, bg);
+            if (!selected) {
+                RiteUi.cutBorder(g, tab.x(), tab.y(), tab.w(), tab.h(), 3,
+                        (hover ? 0xFF000000 : 0x99000000) | (cBorderDim & 0xFFFFFF));
+            }
             int textCol = selected ? contrastColor(cBorder) : cDim;
             drawCenteredNoShadow(g, tab.name(), tab.x() + tab.w() / 2, tab.y() + 3, textCol);
         }
@@ -352,12 +365,12 @@ public class PhoenixShopScreen extends Screen {
         if (contentH <= viewportH) return;
 
         int trackX = px + panelW - 4;
-        g.fill(trackX, top, trackX + 2, bottom, (0x50 << 24));
+        g.fill(trackX + 1, top, trackX + 2, bottom, (0x60 << 24) | (cBorder & 0xFFFFFF));
 
         int thumbH = Math.max(12, (int) ((float) viewportH / contentH * viewportH));
         float scrollFrac = scrollY / Math.max(1f, contentH - viewportH);
         int thumbY = top + (int) (scrollFrac * (viewportH - thumbH));
-        g.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, (0xB0 << 24) | (cBorder & 0xFFFFFF));
+        RiteUi.cutFill(g, trackX - 1, thumbY, 4, thumbH, 2, (0xE0 << 24) | (cBorder & 0xFFFFFF));
     }
 
     private int accentColor(ShopEntryView entry) {
@@ -374,15 +387,13 @@ public class PhoenixShopScreen extends Screen {
 
         int fillColA = hover ? blend(cPanel1, cPanel2, 0.35f) | 0xFF000000 : cPanel1;
         int fillColB = hover ? blend(cPanel2, accent, 0.18f) | 0xFF000000 : cPanel2;
-        g.fillGradient(cx, cy, cx + cw, cy + ch, fillColA, fillColB);
+        RiteUi.cutFill(g, cx, cy, cw, ch, 4, blend(fillColA, fillColB, 0.5f) | 0xFF000000);
+        g.fillGradient(cx + 4, cy + 1, cx + cw - 4, cy + 14, 0x30000000 | (accent & 0xFFFFFF), 0x00000000);
 
-        g.fill(cx, cy, cx + 3, cy + ch, (0xFF << 24) | (accent & 0xFFFFFF));
+        g.fill(cx + 1, cy + 6, cx + 3, cy + ch - 6, (0xFF << 24) | (accent & 0xFFFFFF));
 
         int borderCol = (0xFF << 24) | ((hover ? cBorder : cBorderDim) & 0xFFFFFF);
-        g.fill(cx, cy, cx + cw, cy + 1, borderCol);
-        g.fill(cx, cy + ch - 1, cx + cw, cy + ch, borderCol);
-        g.fill(cx, cy, cx + 1, cy + ch, borderCol);
-        g.fill(cx + cw - 1, cy, cx + cw, cy + ch, borderCol);
+        RiteUi.cutBorder(g, cx, cy, cw, ch, 4, borderCol);
 
         if (hover) {
             int glow = (int) (60 + 60 * MotionClock.Signature.DEFAULT.pulse(clock.getElapsed()));
@@ -390,11 +401,8 @@ public class PhoenixShopScreen extends Screen {
         }
 
         int slotX = cx + 6, slotY = cy + 6;
-        g.fill(slotX - 2, slotY - 2, slotX + 18, slotY + 18, 0x60000000);
-        g.fill(slotX - 2, slotY - 2, slotX + 18, slotY - 1, borderCol);
-        g.fill(slotX - 2, slotY + 17, slotX + 18, slotY + 18, borderCol);
-        g.fill(slotX - 2, slotY - 2, slotX - 1, slotY + 18, borderCol);
-        g.fill(slotX + 17, slotY - 2, slotX + 18, slotY + 18, borderCol);
+        RiteUi.cutFill(g, slotX - 2, slotY - 2, 20, 20, 3, 0x80000000);
+        RiteUi.cutBorder(g, slotX - 2, slotY - 2, 20, 20, 3, borderCol);
         g.renderItem(entry.icon(), slotX, slotY);
 
         g.drawString(font, trim(entry.name(), cw - 32), cx + 28, cy + 7, cText, false);
@@ -405,7 +413,7 @@ public class PhoenixShopScreen extends Screen {
             int reserveForX = isOp() ? 10 : 0;
             int bx = cx + cw - 4 - reserveForX - badgeW;
             int by = cy + 3;
-            g.fill(bx, by, bx + badgeW, by + 9, (0xFF << 24) | (accent & 0xFFFFFF));
+            RiteUi.cutFill(g, bx, by, badgeW, 9, 2, (0xFF << 24) | (accent & 0xFFFFFF));
             drawCenteredNoShadow(g, count, bx + badgeW / 2, by + 1, contrastColor(accent));
         }
 
@@ -428,12 +436,9 @@ public class PhoenixShopScreen extends Screen {
                 false);
 
         int btnCol = canAfford ? ((0xFF << 24) | (accent & 0xFFFFFF)) : 0xFF3A1414;
-        g.fill(btnX, footerY, btnX + btnW, footerY + 14, btnCol);
+        RiteUi.cutFill(g, btnX, footerY, btnW, 14, 3, btnCol);
         int btnBorder = canAfford ? borderCol : 0xFFFF5555;
-        g.fill(btnX, footerY, btnX + btnW, footerY + 1, btnBorder);
-        g.fill(btnX, footerY + 13, btnX + btnW, footerY + 14, btnBorder);
-        g.fill(btnX, footerY, btnX + 1, footerY + 14, btnBorder);
-        g.fill(btnX + btnW - 1, footerY, btnX + btnW, footerY + 14, btnBorder);
+        RiteUi.cutBorder(g, btnX, footerY, btnW, 14, 3, btnBorder);
 
         String buyLabel = canAfford ? "BUY" : gateLocked ? "NOT YET" : "LOCKED";
         enableScissorScaled(g, btnX, footerY, btnX + btnW, footerY + 14);
@@ -566,6 +571,7 @@ public class PhoenixShopScreen extends Screen {
 
     private void editEntry(ShopEntryView entry) {
         editingEntryId = entry.id();
+        confirmingDelete = false;
         pendingName = entry.name();
         pendingCostStr = String.valueOf(entry.cost());
         pendingCategory = entry.category();
@@ -752,6 +758,12 @@ public class PhoenixShopScreen extends Screen {
                 rebuildShopWidgets();
             }).bounds(px + 112, y, 100, 16).build());
         }
+        if (editingEntryId != null) {
+            addRenderableWidget(Button.builder(
+                    Component.literal(confirmingDelete ? "Confirm Delete?" : "Delete Entry")
+                            .withStyle(ChatFormatting.RED),
+                    button -> deleteEditedEntry()).bounds(px + panelW - 108, y, 100, 16).build());
+        }
     }
 
     private void adjustCost(int delta) {
@@ -818,13 +830,7 @@ public class PhoenixShopScreen extends Screen {
         PacketDistributor.sendToServer(new C2SAddShopEntryPacket(nameBox.getValue(), icon, cost,
                 new ArrayList<>(pendingRewards), category, editingEntryId));
 
-        editing = false;
-        pendingIcon = ItemStack.EMPTY;
-        pendingRewards.clear();
-        pendingName = "New Entry";
-        pendingCostStr = "1";
-        pendingCategory = ShopEntry.DEFAULT_CATEGORY;
-        editingEntryId = null;
+        closeEditor();
         rebuildShopWidgets();
     }
 
@@ -879,7 +885,8 @@ public class PhoenixShopScreen extends Screen {
         g.pose().scale(uiScale, uiScale, 1f);
 
         g.fillGradient(0, 0, vw, vh, cBg1, cBg2);
-        renderMotes(g, false);
+        RiteShaders.draw(g, vw, vh, clock.getElapsed(), RiteShaders.EMBERS, cBorder & 0xFFFFFF,
+                palette[1] & 0xFFFFFF, 0.5f);
 
         int panelW = Math.min(vw - 40, MIN_PANEL_W);
         int panelH = Math.min(vh - 40, MIN_PANEL_H);
@@ -888,7 +895,14 @@ public class PhoenixShopScreen extends Screen {
         renderPanel(g, px, py, panelW, panelH, pulse);
 
         Component title = ChromaticEffectsRegistry.parseCustomEffects("&p Phoenix Feather Shop");
-        g.drawString(font, title, px + 12, py + 28, cText, false);
+        RiteUi.diamond(g, px + 9, py + 32, 3, (0xFF << 24) | (cBorder & 0xFFFFFF));
+        g.drawString(font, title, px + 17, py + 28, cText, false);
+        int ruleX = px + 17 + font.width(title) + 6;
+        int ruleEnd = px + panelW - 8;
+        for (int rx = ruleX; rx < ruleEnd; rx++) {
+            float tt = (rx - ruleX) / (float) Math.max(1, ruleEnd - ruleX);
+            g.fill(rx, py + 32, rx + 1, py + 33, (((int) ((0.6f - 0.55f * tt) * 255f)) << 24) | (cBorder & 0xFFFFFF));
+        }
 
         if (!editing && !minigameActive) {
             List<ShopEntryView> visible = visibleEntries();
@@ -918,8 +932,6 @@ public class PhoenixShopScreen extends Screen {
                 }
             }
         }
-
-        renderMotes(g, true);
 
         if (warningTimer > 0f && !editing) {
             String warn = "Not enough Phoenix Feathers for " + warningEntryName + "!";
@@ -953,7 +965,8 @@ public class PhoenixShopScreen extends Screen {
     }
 
     private void renderMinigame(GuiGraphics g, int px, int py, int panelW, int panelH) {
-        g.fill(px, py, px + panelW, py + panelH, 0xFF0A0612);
+        RiteUi.cutFill(g, px, py, panelW, panelH, 8, 0xFF0A0612);
+        RiteUi.cutBorder(g, px, py, panelW, panelH, 8, (0xFF << 24) | (cBorder & 0xFFFFFF));
         int centerX = px + panelW / 2;
         int centerY = py + panelH / 2;
 
@@ -969,15 +982,17 @@ public class PhoenixShopScreen extends Screen {
         int trackX = px + 30;
         int trackH = 10;
 
-        g.fill(trackX, trackY, trackX + trackW, trackY + trackH, 0xFF2A2A2A);
+        RiteUi.cutFill(g, trackX, trackY, trackW, trackH, 3, 0xFF2A2A2A);
 
         int sweetX = trackX + (int) ((minigameSweetCenter - SWEEP_SWEET_WIDTH / 2f) * trackW);
         int sweetW = (int) (SWEEP_SWEET_WIDTH * trackW);
-        g.fill(sweetX, trackY, sweetX + sweetW, trackY + trackH, (0xFF << 24) | (cBorder & 0xFFFFFF));
+        RiteUi.cutFill(g, sweetX, trackY, sweetW, trackH, 2, (0xFF << 24) | (cBorder & 0xFFFFFF));
 
         float markerPos = currentMinigameMarkerPos();
         int markerX = trackX + (int) (markerPos * trackW);
-        g.fill(markerX - 1, trackY - 4, markerX + 2, trackY + trackH + 4, 0xFFFFFFFF);
+        g.fill(markerX, trackY - 4, markerX + 1, trackY + trackH + 4, 0xFFFFFFFF);
+        RiteUi.diamond(g, markerX, trackY - 6, 3, 0xFFFFFFFF);
+        RiteUi.diamond(g, markerX, trackY + trackH + 6, 3, 0xFFFFFFFF);
 
         String prompt = "Buying " + minigameEntryName + " - click or press Space when the marker hits the glow!";
         g.drawCenteredString(font, prompt, px + panelW / 2, trackY - 20, cText);
@@ -989,9 +1004,10 @@ public class PhoenixShopScreen extends Screen {
 
         int barW = 200, barH = 14;
         int barX = centerX - barW / 2, barY = centerY;
-        g.fill(barX, barY, barX + barW, barY + barH, 0xFF2A2A2A);
+        RiteUi.cutFill(g, barX, barY, barW, barH, 3, 0xFF2A2A2A);
         int fillW = (int) (barW * ((float) mashCount / MASH_REQUIRED));
-        g.fill(barX, barY, barX + fillW, barY + barH, (0xFF << 24) | (cBorder & 0xFFFFFF));
+        if (fillW > 0)
+            RiteUi.cutFill(g, barX, barY, fillW, barH, Math.min(3, fillW / 2), (0xFF << 24) | (cBorder & 0xFFFFFF));
         g.drawCenteredString(font, mashCount + " / " + MASH_REQUIRED, centerX, barY + 3, 0xFFFFFFFF);
 
         float remaining = Math.max(0f, MASH_TIME_LIMIT - (clock.getElapsed() - minigameStartElapsed));
@@ -1009,7 +1025,7 @@ public class PhoenixShopScreen extends Screen {
 
         int r = isGo ? (int) (14 + 4 * MotionClock.Signature.DEFAULT.pulse(clock.getElapsed() * 3f)) : 6;
         int dotCol = isGo ? 0xFF55FF55 : 0xFF883333;
-        g.fill(centerX - r, centerY + 6 - r, centerX + r, centerY + 6 + r, dotCol);
+        RiteUi.diamond(g, centerX, centerY + 6, r, dotCol);
     }
 
     private void renderMotes(GuiGraphics g, boolean front) {
@@ -1024,28 +1040,23 @@ public class PhoenixShopScreen extends Screen {
     }
 
     private void renderPanel(GuiGraphics g, int x, int y, int w, int h, float pulse) {
-        g.fillGradient(x, y, x + w, y + h, cPanel1, cPanel2);
-
-        int vignette = 18;
-        g.fillGradient(x, y, x + w, y + vignette, 0x99000000, 0x00000000);
-        g.fillGradient(x, y + h - vignette, x + w, y + h, 0x00000000, 0x99000000);
-        g.fillGradient(x, y, x + vignette, y + h, 0x66000000, 0x00000000);
-        g.fillGradient(x + w - vignette, y, x + w, y + h, 0x00000000, 0x66000000);
+        int cut = 8;
+        RiteUi.cutFill(g, x, y, w, h, cut, blend(cPanel1, cPanel2, 0.5f) | 0xFF000000);
+        g.fillGradient(x + cut, y + 1, x + w - cut, y + 24, 0x38000000 | (cBorder & 0xFFFFFF), 0x00000000);
+        g.fillGradient(x + cut, y + h - 20, x + w - cut, y + h - 1, 0x00000000, 0x80000000);
 
         int borderCol = (0xFF << 24) |
                 (MotionClock.lerpColor(0xFF000000 | cBorderDim, 0xFF000000 | cBorder, pulse) & 0xFFFFFF);
-        g.fill(x, y, x + w, y + 1, borderCol);
-        g.fill(x, y + h - 1, x + w, y + h, borderCol);
-        g.fill(x, y, x + 1, y + h, borderCol);
-        g.fill(x + w - 1, y, x + w, y + h, borderCol);
+        RiteUi.cutBorder(g, x, y, w, h, cut, borderCol);
 
-        int cs = 3;
-        int glow = (int) (100 + 90 * pulse);
-        int cornerCol = (Math.min(255, glow) << 24) | (cBorder & 0xFFFFFF);
-        g.fill(x, y, x + cs, y + cs, cornerCol);
-        g.fill(x + w - cs, y, x + w, y + cs, cornerCol);
-        g.fill(x, y + h - cs, x + cs, y + h, cornerCol);
-        g.fill(x + w - cs, y + h - cs, x + w, y + h, cornerCol);
+        int glow = Math.min(255, (int) (110 + 120 * pulse));
+        int tick = (glow << 24) | (cBorder & 0xFFFFFF);
+        g.fill(x - 2, y + h / 2 - 5, x, y + h / 2 + 5, tick);
+        g.fill(x + w, y + h / 2 - 5, x + w + 2, y + h / 2 + 5, tick);
+        RiteUi.diamond(g, x + cut / 2 + 1, y + cut / 2 + 1, 2, tick);
+        RiteUi.diamond(g, x + w - cut / 2 - 2, y + cut / 2 + 1, 2, tick);
+        RiteUi.diamond(g, x + cut / 2 + 1, y + h - cut / 2 - 2, 2, tick);
+        RiteUi.diamond(g, x + w - cut / 2 - 2, y + h - cut / 2 - 2, 2, tick);
     }
 
     @Override

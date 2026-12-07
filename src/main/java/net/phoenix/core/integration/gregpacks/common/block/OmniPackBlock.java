@@ -27,6 +27,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.phoenix.core.integration.gregpacks.common.inventory.OmniPackMenu;
 import net.phoenix.core.integration.gregpacks.common.item.OmniPackTier;
+import net.phoenix.core.integration.gregpacks.common.upgrade.UpgradeEffects;
 import net.phoenix.core.util.StackNbt;
 
 import com.mojang.serialization.MapCodec;
@@ -129,6 +130,7 @@ public class OmniPackBlock extends BaseEntityBlock {
                         buf.writeByte(tier.defaultMaxUpgrades);
                         buf.writeByte(tier.ordinal());
                         buf.writeBoolean(effects.hasCrafting);
+                        buf.writeByte(UpgradeEffects.chargingSlotsFor(tier));
                         buf.writeInt(-1);
                     });
         }
@@ -147,6 +149,17 @@ public class OmniPackBlock extends BaseEntityBlock {
         }
     }
 
+    @Nullable
+    @Override
+    public <T extends BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(Level level,
+                                                                                                         BlockState state,
+                                                                                                         net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
+        if (level.isClientSide) return null;
+        return createTickerHelper(type,
+                net.phoenix.core.integration.gregpacks.common.registry.GregPacksBlockEntities.getTypeForTier(tier),
+                OmniPackBlockEntity::serverTick);
+    }
+
     @Override
     public float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
         return 1.0F;
@@ -163,7 +176,7 @@ public class OmniPackBlock extends BaseEntityBlock {
                 be.setPickedUp(true);
                 level.removeBlock(pos, false);
 
-                boolean equipped = player.isShiftKeyDown() && equipInCuriosBack(player, packItem);
+                boolean equipped = player.isShiftKeyDown() && tryEquipPack(player, packItem);
                 if (equipped && player instanceof ServerPlayer sp) {
                     sp.displayClientMessage(Component.translatable("message.gregpacks.pack_equipped"), true);
                 }
@@ -185,6 +198,16 @@ public class OmniPackBlock extends BaseEntityBlock {
                 sp.closeContainer();
             }
         }
+    }
+
+    /** Shift-pickup: the Curios back slot if there is a free one, otherwise the chest slot if it is empty. */
+    private static boolean tryEquipPack(Player player, ItemStack pack) {
+        if (equipInCuriosBack(player, pack)) return true;
+        if (player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty()) {
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, pack);
+            return true;
+        }
+        return false;
     }
 
     private static boolean equipInCuriosBack(Player player, ItemStack pack) {

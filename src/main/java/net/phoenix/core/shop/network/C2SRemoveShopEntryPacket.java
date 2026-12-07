@@ -7,7 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
-import net.phoenix.core.shop.WorldShopData;
+import net.phoenix.core.shop.ShopStore;
 
 import java.util.UUID;
 
@@ -30,7 +30,7 @@ public record C2SRemoveShopEntryPacket(UUID entryId) implements CustomPacketPayl
             ServerPlayer player = ((net.minecraft.server.level.ServerPlayer) contextSupplier.player());
             if (player == null || !player.hasPermissions(2)) return;
 
-            WorldShopData data = WorldShopData.get(player.serverLevel());
+            ShopStore data = ShopStore.get(player.serverLevel());
             if (data.removeEntry(packet.entryId)) {
                 C2SAddShopEntryPacket.broadcastSync(data);
             }

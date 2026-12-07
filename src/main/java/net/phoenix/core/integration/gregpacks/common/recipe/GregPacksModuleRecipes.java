@@ -8,10 +8,12 @@ import com.gregtechceu.gtceu.data.recipe.VanillaRecipeHelper;
 
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.phoenix.core.PhoenixCore;
 import net.phoenix.core.integration.gregpacks.common.item.GregPacksItems;
 import net.phoenix.core.integration.gregpacks.common.registry.GregPacksUpgrades;
+import net.phoenix.core.integration.gregpacks.common.util.DisabledModules;
 
 import static com.gregtechceu.gtceu.api.data.tag.TagPrefix.*;
 import static com.gregtechceu.gtceu.common.data.GTMaterials.*;
@@ -21,6 +23,8 @@ import static com.gregtechceu.gtceu.common.data.GTRecipeTypes.ASSEMBLER_RECIPES;
 public class GregPacksModuleRecipes {
 
     public static void init(RecipeOutput provider) {
+        DisabledModules.validate();
+
         VanillaRecipeHelper.addShapedRecipe(provider, true,
                 PhoenixCore.id("item_module_1"), new ItemStack(GregPacksUpgrades.ITEM_CAPACITY_I.get()),
                 "ABA", "CDC", "ABA",
@@ -199,5 +203,75 @@ public class GregPacksModuleRecipes {
                 .EUt(480)
                 .addMaterialInfo(true)
                 .save(provider);
+
+        // Charging modules
+        if (on("charging_module_1")) {
+            VanillaRecipeHelper.addShapedRecipe(provider, true,
+                    PhoenixCore.id("charging_module_1"), new ItemStack(GregPacksUpgrades.CHARGING_MODULE_I.get()),
+                    "BAB", "BDB", "CAC",
+                    'A', CustomTags.LV_CIRCUITS,
+                    'B', new MaterialEntry(wireGtQuadruple, Tin),
+                    'C', new MaterialEntry(cableGtSingle, Tin),
+                    'D', GregPacksItems.LV_MODULE_BASE);
+        }
+
+        if (on("charging_module_2")) {
+            ASSEMBLER_RECIPES.recipeBuilder(PhoenixCore.id("charging_module_2"))
+                    .inputItems(CustomTags.HV_CIRCUITS, 2)
+                    .inputItems(GregPacksItems.HV_MODULE_BASE)
+                    .inputItems(wireGtQuadruple, Gold, 4)
+                    .inputItems(cableGtSingle, Gold, 2)
+                    .outputItems(GregPacksUpgrades.CHARGING_MODULE_II)
+                    .circuitMeta(32)
+                    .duration(200)
+                    .EUt(30)
+                    .addMaterialInfo(true)
+                    .save(provider);
+        }
+
+        if (on("charging_module_3")) {
+            ASSEMBLER_RECIPES.recipeBuilder(PhoenixCore.id("charging_module_3"))
+                    .inputItems(CustomTags.LuV_CIRCUITS, 2)
+                    .inputItems(GregPacksItems.LUV_MODULE_BASE)
+                    .inputItems(wireGtQuadruple, NiobiumTitanium, 4)
+                    .inputItems(cableGtSingle, NiobiumTitanium, 2)
+                    .outputItems(GregPacksUpgrades.CHARGING_MODULE_III)
+                    .circuitMeta(32)
+                    .duration(200)
+                    .EUt(30)
+                    .addMaterialInfo(true)
+                    .save(provider);
+        }
+
+        // Void modules (upstream registers Void II under the id void_module_1 by mistake; it is void_module_2 here)
+        if (on("void_module_1")) {
+            VanillaRecipeHelper.addShapedRecipe(provider, true,
+                    PhoenixCore.id("void_module_1"), new ItemStack(GregPacksUpgrades.VOID_MODULE_I.get()),
+                    "ABA", "CDC", "AEA",
+                    'A', new MaterialEntry(cableGtSingle, Tin),
+                    'B', Items.ENDER_PEARL,
+                    'C', CustomTags.LV_CIRCUITS,
+                    'D', GregPacksItems.LV_MODULE_BASE,
+                    'E', GTMachines.WOODEN_CRATE.asStack());
+        }
+
+        if (on("void_module_2") && on("void_module_1")) {
+            ASSEMBLER_RECIPES.recipeBuilder(PhoenixCore.id("void_module_2"))
+                    .inputItems(GregPacksUpgrades.VOID_MODULE_I)
+                    .inputItems(GTItems.SENSOR_MV)
+                    .inputItems(CustomTags.MV_CIRCUITS)
+                    .inputItems(cableGtDouble, Copper, 2)
+                    .outputItems(GregPacksUpgrades.VOID_MODULE_II)
+                    .circuitMeta(32)
+                    .duration(200)
+                    .EUt(120)
+                    .addMaterialInfo(true)
+                    .save(provider);
+        }
+    }
+
+    // true unless the module is listed in the disabledModules config
+    private static boolean on(String moduleId) {
+        return !DisabledModules.isDisabled(moduleId);
     }
 }

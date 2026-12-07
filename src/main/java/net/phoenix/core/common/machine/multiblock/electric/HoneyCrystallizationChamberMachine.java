@@ -19,16 +19,12 @@ import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 
-import brachy.modularui.api.drawable.Text;
-import brachy.modularui.api.widget.IWidget;
 import brachy.modularui.value.sync.PanelSyncManager;
-import brachy.modularui.widgets.TextWidget;
 import lombok.Getter;
 import lombok.Setter;
 import org.jetbrains.annotations.NotNull;
@@ -339,15 +335,77 @@ public class HoneyCrystallizationChamberMachine extends WorkableElectricMultiblo
     }
 
     @Override
-    public List<IWidget> getWidgetsForDisplay(PanelSyncManager syncManager) {
-        List<IWidget> widgets = super.getWidgetsForDisplay(syncManager);
-        if (!isFormed()) return widgets;
-        widgets.add(new TextWidget<>(Text.dynamic(() -> isPlasmaBoosted ? Component.literal("§bPlasma Boost Active§r") :
-                Component.literal("§7No Plasma Catalyst§r"))));
-        widgets.add(new TextWidget<>(Text.dynamic(() -> seedCharges > 0 ?
-                Component.literal("§6Seed crystals: " + seedCharges + " cycles left§r") :
-                Component.literal("§7No seed crystals. Sneak-click with an empty hand to grow some.§r"))));
-        return widgets;
+    public brachy.modularui.screen.ModularPanel<?> buildUI(brachy.modularui.factory.PosGuiData data,
+                                                           PanelSyncManager syncManager,
+                                                           brachy.modularui.screen.UISettings settings) {
+        return net.phoenix.core.util.PatternErrorUi.with(this, syncManager,
+                net.phoenixvine.wiki.ui.hud.MachineHud.build(this, data, syncManager, settings,
+                        (id, value) -> net.phoenixvine.wiki.ui.hud.HudRecipes.handle(this, id), this::hudModel));
+    }
+
+    private net.phoenixvine.wiki.ui.hud.HudModel hudModel() {
+        var T = net.phoenixvine.wiki.ui.hud.HudTheme.LOCK;
+        return net.phoenixvine.wiki.ui.hud.HudModel.of("Honey Crystallization Chamber")
+                .theme(T)
+                .formed(this::isFormed)
+                .hero(net.phoenixvine.wiki.ui.hud.Heroes.embers(
+                        net.phoenixvine.wiki.ui.hud.Heroes.eased(() -> getRecipeLogic().isWorking() ?
+                                Math.max(0.2f, net.phoenixvine.wiki.ui.hud.HudRecipes.progressPercent(this) / 100f) :
+                                0.08f),
+                        T.accent(), T.accent2()), 40)
+                .badge(() -> net.phoenixvine.wiki.ui.hud.HudRecipes.badge(this))
+                .subtitle(() -> seedCharges > 0 ? "Seeded: " + seedCharges + " cycles of faster crystals" :
+                        "Solve the lattice to grow seed crystals")
+                .cells(() -> {
+                    var cells = net.phoenixvine.wiki.ui.hud.HudRecipes.cells(this);
+                    cells.add(net.phoenixvine.wiki.ui.hud.HudModel.cell("SEED",
+                            seedCharges > 0 ? seedCharges + " cycles" : "none",
+                            seedCharges > 0 ? "x0.70 time, x0.90 EU" : "solve the lattice",
+                            seedCharges > 0 ? net.phoenixvine.wiki.ui.hud.HudModel.GOLD :
+                                    net.phoenixvine.wiki.ui.hud.HudModel.DIM));
+                    cells.add(net.phoenixvine.wiki.ui.hud.HudModel.cell("PLASMA",
+                            isPlasmaBoosted && activeBoost != null ? activeBoost.name() : "none",
+                            isPlasmaBoosted && activeBoost != null ? String.format(java.util.Locale.ROOT,
+                                    "x%.2f time, x%.2f EU", activeBoost.durationMultiplier(),
+                                    activeBoost.eutMultiplier()) : "no plasma catalyst",
+                            isPlasmaBoosted ? net.phoenixvine.wiki.ui.hud.HudModel.PURPLE :
+                                    net.phoenixvine.wiki.ui.hud.HudModel.DIM));
+                    cells.add(net.phoenixvine.wiki.ui.hud.HudModel.cell("LATTICE", latticeSolves + " solved",
+                            "best par " + latticePar, net.phoenixvine.wiki.ui.hud.HudModel.CYAN));
+                    return cells;
+                })
+                .bars(() -> java.util.List.of(new net.phoenixvine.wiki.ui.hud.HudModel.Bar("Recipe",
+                        net.phoenixvine.wiki.ui.hud.HudRecipes.progressPercent(this) / 100.0f,
+                        String.format(java.util.Locale.ROOT, "%.0f%%",
+                                net.phoenixvine.wiki.ui.hud.HudRecipes.progressPercent(this)),
+                        net.phoenixvine.wiki.ui.hud.HudModel.GOLD)))
+                .button(() -> getRecipeLogic().isWorkingEnabled() ? "PAUSE" : "RESUME",
+                        net.phoenixvine.wiki.ui.hud.HudRecipes.TOGGLE, net.phoenixvine.wiki.ui.hud.HudModel.GOLD,
+                        this::isFormed)
+                .notes(() -> java.util.List.of(net.phoenixvine.wiki.ui.hud.HudModel.line(
+                        "Sneak-click with an empty hand for the lattice puzzle. Solving it grows seed crystals.",
+                        net.phoenixvine.wiki.ui.hud.HudModel.MID)))
+                .math(() -> java.util.List.of(
+                        net.phoenixvine.wiki.ui.hud.HudModel.heading("SEED CRYSTALS"),
+                        net.phoenixvine.wiki.ui.hud.HudModel.line("x0.70 time and x0.90 EU while any cycles remain",
+                                net.phoenixvine.wiki.ui.hud.HudModel.MID),
+                        net.phoenixvine.wiki.ui.hud.HudModel.heading("PLASMA CATALYSTS"),
+                        net.phoenixvine.wiki.ui.hud.HudModel.line("Helium: x0.90 time, x0.80 EU",
+                                net.phoenixvine.wiki.ui.hud.HudModel.MID),
+                        net.phoenixvine.wiki.ui.hud.HudModel.line("Iron:   x0.70 time, x0.85 EU",
+                                net.phoenixvine.wiki.ui.hud.HudModel.MID),
+                        net.phoenixvine.wiki.ui.hud.HudModel.line("Nickel: x0.60 time, x0.90 EU",
+                                net.phoenixvine.wiki.ui.hud.HudModel.MID),
+                        net.phoenixvine.wiki.ui.hud.HudModel.heading("RECIPE"),
+                        net.phoenixvine.wiki.ui.hud.HudModel.line(
+                                String.format(java.util.Locale.ROOT, "time %d / %d ticks",
+                                        getRecipeLogic().getProgress(), getRecipeLogic().getMaxProgress()),
+                                net.phoenixvine.wiki.ui.hud.HudModel.WHITE)))
+                .graph("progress %", net.phoenixvine.wiki.ui.hud.HudModel.CYAN,
+                        () -> net.phoenixvine.wiki.ui.hud.HudRecipes.progressPercent(this),
+                        100.0f)
+                .graph("EU/t", net.phoenixvine.wiki.ui.hud.HudModel.ORANGE,
+                        () -> net.phoenixvine.wiki.ui.hud.HudRecipes.euPerTick(this), 0.0f);
     }
 
     public List<FluidStack> getRenderFluids() {

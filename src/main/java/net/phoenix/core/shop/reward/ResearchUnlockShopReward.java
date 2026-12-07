@@ -1,12 +1,16 @@
 package net.phoenix.core.shop.reward;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.GsonHelper;
 import net.phoenix.conflux.common.research.ResearchTeamHelper;
 import net.phoenix.conflux.common.research.WorldResearchData;
 import net.phoenix.core.shop.RewardSpec;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.DynamicOps;
 
 public class ResearchUnlockShopReward implements ShopReward {
 
@@ -34,14 +38,14 @@ public class ResearchUnlockShopReward implements ShopReward {
     }
 
     @Override
-    public CompoundTag save() {
-        CompoundTag tag = new CompoundTag();
-        tag.putString("flag", flag);
-        return tag;
+    public JsonObject save(DynamicOps<JsonElement> ops) {
+        JsonObject json = new JsonObject();
+        json.addProperty("flag", flag);
+        return json;
     }
 
-    public static ResearchUnlockShopReward load(CompoundTag tag) {
-        return new ResearchUnlockShopReward(tag.getString("flag"));
+    public static ResearchUnlockShopReward load(JsonObject json, DynamicOps<JsonElement> ops) {
+        return new ResearchUnlockShopReward(GsonHelper.getAsString(json, "flag"));
     }
 
     @Override

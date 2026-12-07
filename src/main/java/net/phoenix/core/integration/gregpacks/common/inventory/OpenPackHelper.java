@@ -7,7 +7,9 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.phoenix.core.integration.gregpacks.common.energy.OmniPackCharger;
 import net.phoenix.core.integration.gregpacks.common.item.OmniPackTier;
+import net.phoenix.core.integration.gregpacks.common.toolbelt.ToolbeltHelper;
 import net.phoenix.core.integration.gregpacks.common.upgrade.UpgradeEffects;
 
 import org.jetbrains.annotations.NotNull;
@@ -19,6 +21,8 @@ public class OpenPackHelper {
         UpgradeEffects effects = new UpgradeEffects(tier, upgradeInv);
 
         OmniPackInventory inv = OmniPackInventory.fromItem(stack, effects.totalSlots);
+        OmniPackInventory chargingInv = OmniPackInventory.fromChargingItem(stack, OmniPackCharger.MAX_SLOTS);
+        OmniPackInventory toolbeltInv = OmniPackInventory.fromToolbeltItem(stack, ToolbeltHelper.SLOTS);
 
         player.openMenu(new MenuProvider() {
 
@@ -29,7 +33,8 @@ public class OpenPackHelper {
 
             @Override
             public AbstractContainerMenu createMenu(int windowId, @NotNull Inventory playerInv, @NotNull Player p) {
-                OmniPackMenu menu = new OmniPackMenu(windowId, playerInv, inv, upgradeInv, tier);
+                OmniPackMenu menu = new OmniPackMenu(windowId, playerInv, inv, upgradeInv, chargingInv, toolbeltInv,
+                        tier);
                 menu.setPackSlotIndex(slotIndex);
                 menu.setSourceStack(stack);
                 menu.setServerPlayer((ServerPlayer) p);
@@ -40,6 +45,7 @@ public class OpenPackHelper {
             buf.writeByte(tier.defaultMaxUpgrades);
             buf.writeByte(tier.ordinal());
             buf.writeBoolean(effects.hasCrafting);
+            buf.writeByte(UpgradeEffects.chargingSlotsFor(tier));
             buf.writeInt(slotIndex);
         });
     }

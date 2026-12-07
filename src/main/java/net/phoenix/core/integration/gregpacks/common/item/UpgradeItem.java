@@ -5,8 +5,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.phoenix.core.configs.PhoenixConfigs;
+import net.phoenix.core.integration.gregpacks.common.util.DisabledModules;
+import net.phoenix.core.integration.gregpacks.common.util.FeedingConfigHelper;
 import net.phoenix.core.integration.gregpacks.common.util.JetpackConfigHelper;
 import net.phoenix.core.integration.gregpacks.common.util.MagnetConfigHelper;
+import net.phoenix.core.integration.gregpacks.common.util.ToolbeltConfigHelper;
+import net.phoenix.core.integration.gregpacks.common.util.VoidConfigHelper;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -41,6 +45,11 @@ public class UpgradeItem extends Item {
                     "item.gregpacks.module.tooltip.filter_active" : "item.gregpacks.module.tooltip.filter_inactive"));
         }
 
+        if (upgradeType == UpgradeType.TOOLBELT) {
+            tooltipComponents.add(Component.translatable(ToolbeltConfigHelper.isAutoSwap(stack) ?
+                    "item.gregpacks.module.tooltip.auto_swap_on" : "item.gregpacks.module.tooltip.auto_swap_off"));
+        }
+
         if (upgradeType == UpgradeType.JETPACK_II && PhoenixConfigs.INSTANCE != null) {
             int cost = PhoenixConfigs.INSTANCE.ModuleValues.jetpackModule2EUCost;
             int speed = JetpackConfigHelper.getSpeed(stack);
@@ -49,6 +58,10 @@ public class UpgradeItem extends Item {
                     String.valueOf(JetpackConfigHelper.ascendCost(cost, speed, thrust))));
             tooltipComponents.add(Component.translatable("item.gregpacks.module.tooltip.jetpack_hover",
                     String.valueOf(JetpackConfigHelper.hoverCost(cost, speed, thrust))));
+        }
+
+        if (DisabledModules.isDisabled(stack)) {
+            tooltipComponents.add(Component.translatable("message.gregpacks.module_disabled"));
         }
     }
 
@@ -75,6 +88,16 @@ public class UpgradeItem extends Item {
 
             case JETPACK_I -> cost(cfg.jetpackModule1EUCost);
 
+            case FEEDING -> Component.translatable("item.gregpacks.module.tooltip.feeding_threshold",
+                    String.valueOf(FeedingConfigHelper.getThreshold(stack)));
+
+            case CHARGING_I -> chargeMult(cfg.chargingModule1Multiplier);
+            case CHARGING_II -> chargeMult(cfg.chargingModule2Multiplier);
+            case CHARGING_III -> chargeMult(cfg.chargingModule3Multiplier);
+
+            case VOID_I -> voidSlots(cfg.voidModule1Slots);
+            case VOID_II -> voidSlots(cfg.voidModule2Slots);
+
             default -> null;
         };
     }
@@ -93,6 +116,15 @@ public class UpgradeItem extends Item {
 
     private static Component radius(int v) {
         return Component.translatable("item.gregpacks.module.tooltip.magnet_radius", String.valueOf(v));
+    }
+
+    private static Component chargeMult(double v) {
+        return Component.translatable("item.gregpacks.module.tooltip.charge_multiplier", fmt(v));
+    }
+
+    private static Component voidSlots(int v) {
+        return Component.translatable("item.gregpacks.module.tooltip.void_slots",
+                String.valueOf(VoidConfigHelper.clampSlots(v)));
     }
 
     private static Component cost(int v) {

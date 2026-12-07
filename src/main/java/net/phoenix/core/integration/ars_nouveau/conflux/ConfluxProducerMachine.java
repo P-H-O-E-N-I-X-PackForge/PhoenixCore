@@ -26,7 +26,6 @@ import net.phoenix.core.integration.ars_nouveau.api.capability.ISourceProviderCa
 import net.phoenix.core.integration.ars_nouveau.api.machine.trait.NotifiableSourceContainer;
 import net.phoenixvine.wiki.ui.hud.Heroes;
 import net.phoenixvine.wiki.ui.hud.HudModel;
-import net.phoenixvine.wiki.ui.hud.HudTheme;
 import net.phoenixvine.wiki.ui.hud.MachineHud;
 
 import brachy.modularui.api.drawable.Text;
@@ -309,7 +308,7 @@ public class ConfluxProducerMachine extends TieredEnergyMachine implements IMuiM
         int accent = ConfluxTheme.typeColor(dataType);
         long rate = BASE_RATE * tier;
         return HudModel.of(GTValues.VN[tier] + " " + dataType.displayName + " Data Producer")
-                .theme(HudTheme.DATA)
+                .theme(net.phoenixvine.wiki.ui.hud.HudTheme.DATA)
                 .formed(() -> true)
                 .hero(Heroes.arcGauge(Heroes.eased(() -> storageTrait.isActive() ?
                         Math.max(0.25f, storageTrait.getStored() / (float) buffer()) : 0.0f), accent), 38)

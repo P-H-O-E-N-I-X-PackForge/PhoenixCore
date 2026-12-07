@@ -26,6 +26,12 @@ public class OmniPackCurioRenderer implements ICurioRenderer {
                                                                           float limbSwingAmount,
                                                                           float partialTicks, float ageInTicks,
                                                                           float netHeadYaw, float headPitch) {
+        renderPackOnBack(stack, poseStack, bufferSource, light);
+    }
+
+    /** Draws a pack on the back of whoever wears it. Used by the Curios renderer and the chest slot layer. */
+    public static void renderPackOnBack(ItemStack stack, PoseStack poseStack, MultiBufferSource bufferSource,
+                                        int light) {
         if (!(stack.getItem() instanceof net.minecraft.world.item.BlockItem blockItem)) return;
 
         poseStack.pushPose();

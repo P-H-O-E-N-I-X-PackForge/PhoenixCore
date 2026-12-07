@@ -72,6 +72,7 @@ public final class PftEarthSieveRecipes {
                 .chancedOutput("phoenixcore:galena_vein_traces", 5000)
                 .chancedOutput("phoenixcore:copper_tin_vein_traces", 5000)
                 .chancedOutput("phoenixcore:coal_vein_traces", 7000)
+                .chancedOutput("minecraft:glowstone_dust", 600)
                 .duration(800)
                 .EUt(16)
                 .save();
@@ -89,6 +90,7 @@ public final class PftEarthSieveRecipes {
                 .chancedOutput("phoenixcore:iron_vein_traces", 5000)
                 .chancedOutput("phoenixcore:lapis_vein_traces", 1500)
                 .chancedOutput("phoenixcore:diamond_vein_traces", 100)
+                .chancedOutput("minecraft:glowstone_dust", 1000)
                 .duration(800)
                 .EUt(16)
                 .save();

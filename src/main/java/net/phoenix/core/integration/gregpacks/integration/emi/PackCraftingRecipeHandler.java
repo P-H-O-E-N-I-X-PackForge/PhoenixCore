@@ -30,7 +30,7 @@ public class PackCraftingRecipeHandler implements StandardRecipeHandler<OmniPack
     public List<Slot> getCraftingSlots(OmniPackMenu menu) {
         int gridStart = menu.getCraftingGridStart();
         List<Slot> slots = new ArrayList<>(9);
-        if (gridStart < 0) return slots;
+        if (gridStart < 0 || !menu.hasCrafting()) return slots;
         for (int i = 0; i < 9; i++) slots.add(menu.slots.get(gridStart + i));
         return slots;
     }

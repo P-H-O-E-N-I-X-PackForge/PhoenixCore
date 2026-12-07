@@ -24,7 +24,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-public class SculkCortexMachine extends MultiblockControllerMachine {
+public class SculkCortexMachine extends MultiblockControllerMachine
+                                implements com.gregtechceu.gtceu.api.machine.feature.IMuiMachine {
 
     public static final int MAX_LEVEL = 8;
 
@@ -417,8 +418,85 @@ public class SculkCortexMachine extends MultiblockControllerMachine {
     }
 
     @Override
+    public brachy.modularui.screen.ModularPanel<?> buildUI(brachy.modularui.factory.PosGuiData data,
+                                                           brachy.modularui.value.sync.PanelSyncManager syncManager,
+                                                           brachy.modularui.screen.UISettings settings) {
+        return net.phoenix.core.util.PatternErrorUi.with(this, syncManager,
+                net.phoenixvine.wiki.ui.hud.MachineHud.build(this, data, syncManager, settings, (id, value) -> {},
+                        this::hudModel));
+    }
+
+    private static float frac(double v, double max) {
+        return (float) Math.max(0.0, Math.min(1.0, v / max));
+    }
+
+    private net.phoenixvine.wiki.ui.hud.HudModel hudModel() {
+        var T = net.phoenixvine.wiki.ui.hud.HudTheme.ORGANIC;
+        return net.phoenixvine.wiki.ui.hud.HudModel.of("Sculk Cortex")
+                .theme(T)
+                .formed(this::isFormed)
+                .hero(net.phoenixvine.wiki.ui.hud.Heroes.vines(
+                        net.phoenixvine.wiki.ui.hud.Heroes.eased(() -> frac(xp(), xpToNext(level()))),
+                        () -> level() + 1, T.accent(),
+                        T.accent2()), 40)
+                .badge(() -> starving() ?
+                        new net.phoenixvine.wiki.ui.hud.HudModel.Badge("STARVING",
+                                net.phoenixvine.wiki.ui.hud.HudModel.RED) :
+                        !powerOk() ?
+                                new net.phoenixvine.wiki.ui.hud.HudModel.Badge("NO POWER",
+                                        net.phoenixvine.wiki.ui.hud.HudModel.ORANGE) :
+                                new net.phoenixvine.wiki.ui.hud.HudModel.Badge("ACTIVE",
+                                        net.phoenixvine.wiki.ui.hud.HudModel.GREEN))
+                .subtitle(() -> "Level " + level() + ", " + engramCount() + " of " + capacity() + " engrams")
+                .cells(() -> java.util.List.of(
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("LEVEL", Integer.toString(level()),
+                                "withers: " + withers(), net.phoenixvine.wiki.ui.hud.HudModel.GREEN),
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("ENGRAMS", engramCount() + " / " + capacity(),
+                                "learned", net.phoenixvine.wiki.ui.hud.HudModel.CYAN),
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("LAST",
+                                lastLearned().isEmpty() ? "none yet" : lastLearned(), "newest engram",
+                                net.phoenixvine.wiki.ui.hud.HudModel.PURPLE),
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("DIGESTED", Integer.toString(digested()),
+                                "items eaten", net.phoenixvine.wiki.ui.hud.HudModel.GOLD),
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("POWER", energyUse() + " EU/t",
+                                powerOk() ? "supplied" : "short",
+                                powerOk() ? net.phoenixvine.wiki.ui.hud.HudModel.GREEN :
+                                        net.phoenixvine.wiki.ui.hud.HudModel.RED),
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("OUTPUT", emitting() + " EU/t",
+                                lit() ? "lit" : "dark", net.phoenixvine.wiki.ui.hud.HudModel.ORANGE)))
+                .bars(() -> java.util.List.of(
+                        new net.phoenixvine.wiki.ui.hud.HudModel.Bar("Hunger", frac(hunger(), 100.0),
+                                String.format(java.util.Locale.ROOT, "%.0f%%",
+                                        hunger()),
+                                starving() ? net.phoenixvine.wiki.ui.hud.HudModel.RED :
+                                        net.phoenixvine.wiki.ui.hud.HudModel.GREEN),
+                        new net.phoenixvine.wiki.ui.hud.HudModel.Bar("Experience", frac(xp(), xpToNext(level())),
+                                String.format(java.util.Locale.ROOT, "%.0f / %.0f", xp(), xpToNext(level())),
+                                net.phoenixvine.wiki.ui.hud.HudModel.PURPLE)))
+                .notes(() -> java.util.List.of(net.phoenixvine.wiki.ui.hud.HudModel.line(
+                        "Sneak-click with an empty hand for the full Cortex screen.",
+                        net.phoenixvine.wiki.ui.hud.HudModel.MID)))
+                .math(() -> java.util.List.of(
+                        net.phoenixvine.wiki.ui.hud.HudModel.heading("HUNGER"),
+                        net.phoenixvine.wiki.ui.hud.HudModel.line(
+                                "the Cortex eats items from its buses and grows when fed",
+                                net.phoenixvine.wiki.ui.hud.HudModel.MID),
+                        net.phoenixvine.wiki.ui.hud.HudModel.heading("LEVEL"),
+                        net.phoenixvine.wiki.ui.hud.HudModel.line(
+                                "level " + level() + " needs " + String.format(java.util.Locale.ROOT, "%.0f",
+                                        xpToNext(level())) + " xp to advance",
+                                net.phoenixvine.wiki.ui.hud.HudModel.WHITE),
+                        net.phoenixvine.wiki.ui.hud.HudModel.line(
+                                engramCount() + " of " + capacity() + " engram slots used",
+                                net.phoenixvine.wiki.ui.hud.HudModel.WHITE)))
+                .graph("hunger %", net.phoenixvine.wiki.ui.hud.HudModel.GREEN, () -> (float) hunger(), 100.0f)
+                .graph("xp", net.phoenixvine.wiki.ui.hud.HudModel.PURPLE, () -> (float) xp(), 0.0f)
+                .graph("EU/t", net.phoenixvine.wiki.ui.hud.HudModel.ORANGE, () -> (float) energyUse(), 0.0f);
+    }
+
+    @Override
     public net.minecraft.world.InteractionResult onUse(com.gregtechceu.gtceu.utils.ExtendedUseOnContext context) {
-        if (isFormed() && !context.getPlayer().isShiftKeyDown() &&
+        if (isFormed() && context.getPlayer().isShiftKeyDown() &&
                 net.phoenix.core.common.machine.multiblock.ScreenUse.opens(context.getItemInHand())) {
             if (context.getPlayer() instanceof net.minecraft.server.level.ServerPlayer player) {
                 net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,

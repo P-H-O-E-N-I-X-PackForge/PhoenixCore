@@ -10,7 +10,10 @@ import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.phoenix.core.client.gui.forge.CineScreen;
+import net.phoenix.core.client.gui.forge.RiteShaders;
+import net.phoenix.core.client.gui.forge.RiteUi;
 import net.phoenix.core.common.machine.multiblock.cortex.SculkCortexMachine;
+import net.phoenix.core.rebirth.Capstone;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import org.joml.Matrix4f;
@@ -236,13 +239,24 @@ public class CortexScreen extends CineScreen {
     }
 
     @Override
+    protected int backdropStyle() {
+        return RiteShaders.styleFor(Capstone.SCULK_CORTEX);
+    }
+
+    @Override
+    protected float backdropStrength() {
+        return 0.55f;
+    }
+
+    @Override
     protected void drawUi(GuiGraphics g, int mx, int my, float ui) {
         fadePanel(g, true, ui);
         SculkCortexMachine m = machine();
         int x = 14;
         int w = panelW() - 28;
         int y = bar() + 14;
-        heading(g, "SCULK CORTEX", x, y, ui);
+        RiteUi.plaque(g, font, "SCULK CORTEX", x, y - 2, w, 20, RiteUi.frameFor(Capstone.SCULK_CORTEX),
+                Capstone.SCULK_CORTEX.color, ui);
         y += 20;
         if (m == null || !m.isFormed()) {
             g.drawString(font, "The structure is not formed.", x, y, argb(C_DIM, ui), false);
@@ -307,6 +321,6 @@ public class CortexScreen extends CineScreen {
     private void bar(GuiGraphics g, int x, int y, int w, float frac, int color, float ui) {
         g.fill(x, y, x + w, y + 4, argb(0x0E2A32, ui));
         g.fill(x, y, x + (int) (w * Mth.clamp(frac, 0f, 1f)), y + 4, argb(color, ui));
-        g.renderOutline(x, y, w, 4, argb(accent(), 0.4f * ui));
+        RiteUi.cutBorder(g, x, y, w, 4, 2, argb(accent(), 0.4f * ui));
     }
 }

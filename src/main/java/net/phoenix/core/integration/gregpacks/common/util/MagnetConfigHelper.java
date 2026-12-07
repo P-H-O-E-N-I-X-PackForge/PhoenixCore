@@ -10,6 +10,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.phoenix.core.configs.PhoenixConfigs;
 import net.phoenix.core.integration.gregpacks.common.item.UpgradeItem;
 import net.phoenix.core.integration.gregpacks.common.item.UpgradeType;
 import net.phoenix.core.util.StackNbt;
@@ -26,12 +27,59 @@ public class MagnetConfigHelper {
     private static final String KEY_FILTER_ON = "MagnetFilterOn";
     private static final String KEY_WHITELIST = "MagnetWhitelist";
     private static final String KEY_FILTER = "MagnetFilter";
+    private static final String KEY_RULES = "MagnetRules";
     private static final int MIN_RANGE = 1;
+
+    /** Rule lines the Magnet II has, from the config. */
+    public static int configuredRules() {
+        return VoidConfigHelper.clampRules(PhoenixConfigs.INSTANCE.ModuleValues.magnetModule2Rules);
+    }
+
+    private static String[] readRules(ItemStack module) {
+        int max = VoidConfigHelper.MAX_RULES;
+        String[] rules = new String[max];
+        for (int i = 0; i < max; i++) rules[i] = "";
+        CompoundTag tag = tag(module);
+        if (tag.contains(KEY_RULES, Tag.TAG_LIST)) {
+            ListTag list = tag.getList(KEY_RULES, Tag.TAG_STRING);
+            for (int i = 0; i < Math.min(max, list.size()); i++) rules[i] = list.getString(i);
+        }
+        return rules;
+    }
+
+    public static String getRule(ItemStack module, int index) {
+        if (index < 0 || index >= VoidConfigHelper.MAX_RULES) return "";
+        return readRules(module)[index];
+    }
+
+    public static void setRule(ItemStack module, int index, String text) {
+        int max = VoidConfigHelper.MAX_RULES;
+        if (index < 0 || index >= max) return;
+        String value = text == null ? "" : text;
+        if (value.length() > VoidConfigHelper.MAX_RULE_LENGTH)
+            value = value.substring(0, VoidConfigHelper.MAX_RULE_LENGTH);
+        if (value.isBlank()) value = "";
+
+        String[] rules = readRules(module);
+        rules[index] = value;
+        int last = -1;
+        for (int i = 0; i < max; i++) {
+            if (!rules[i].isEmpty()) last = i;
+        }
+        if (last < 0) {
+            if (StackNbt.hasTag(module)) StackNbt.removeTagKey(module, KEY_RULES);
+            return;
+        }
+        ListTag list = new ListTag();
+        for (int i = 0; i <= last; i++) list.add(StringTag.valueOf(rules[i]));
+        StackNbt.getOrCreateTag(module).put(KEY_RULES, list);
+    }
 
     public static ItemStack findModule(Container upgrades) {
         for (int i = 0; i < upgrades.getContainerSize(); i++) {
             ItemStack s = upgrades.getItem(i);
-            if (!s.isEmpty() && s.getItem() instanceof UpgradeItem u && u.getUpgradeType() == UpgradeType.MAGNET_II) {
+            if (!s.isEmpty() && s.getItem() instanceof UpgradeItem u && !DisabledModules.isDisabled(s) &&
+                    u.getUpgradeType() == UpgradeType.MAGNET_II) {
                 return s;
             }
         }
@@ -115,6 +163,7 @@ public class MagnetConfigHelper {
             if (item != null) items.add(item);
         }
         boolean whitelist = isWhitelist(module);
-        return s -> items.contains(s.getItem()) == whitelist;
+        Predicate<ItemStack> rules = VoidConfigHelper.rulePredicate(readRules(module), configuredRules());
+        return s -> (items.contains(s.getItem()) || rules.test(s)) == whitelist;
     }
 }

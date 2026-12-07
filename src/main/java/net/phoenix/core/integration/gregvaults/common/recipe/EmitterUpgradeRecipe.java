@@ -32,27 +32,27 @@ public class EmitterUpgradeRecipe extends CustomRecipe {
 
     @Override
     public boolean matches(CraftingInput inv, Level level) {
-        boolean foundTerminal = false;
-        boolean foundEmitter = false;
+        int terminalCount = 0;
+        int emitterCount = 0;
 
         for (int i = 0; i < inv.size(); i++) {
             ItemStack stack = inv.getItem(i);
             if (stack.isEmpty()) continue;
 
             if (stack.getItem() instanceof WirelessTerminalItem) {
-                if (WirelessTerminalItem.getEmitterTier(stack).level == tier.level - 1) {
-                    foundTerminal = true;
-                } else {
+                terminalCount++;
+                if (terminalCount > 1 || WirelessTerminalItem.getEmitterTier(stack).level != tier.level - 1) {
                     return false;
                 }
             } else if (stack.getItem() == emitterItem) {
-                foundEmitter = true;
+                emitterCount++;
+                if (emitterCount > 1) return false;
             } else {
                 return false;
             }
         }
 
-        return foundTerminal && foundEmitter;
+        return terminalCount == 1 && emitterCount == 1;
     }
 
     @Override

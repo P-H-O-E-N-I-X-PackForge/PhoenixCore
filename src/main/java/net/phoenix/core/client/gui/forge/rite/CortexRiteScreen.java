@@ -4,6 +4,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.sounds.SoundEvents;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.phoenix.core.client.gui.forge.RiteUi;
 import net.phoenix.core.rebirth.Capstone;
 import net.phoenix.core.rebirth.rite.CortexRite;
 import net.phoenix.core.rebirth.rite.S2CRitePacket;
@@ -122,9 +123,8 @@ public class CortexRiteScreen extends RiteScreen {
             int px = bx + i * (chip + gap);
             boolean current = cell(0) == i;
             boolean over = !current && mx >= px && mx < px + chip && my >= by && my < by + 30;
-            g.fill(px, by, px + chip, by + 30, argb(0x04141C, 0.9f));
+            RiteUi.tile(g, px, by, chip, 30, COLORS[i], over, current ? 0.35f : 1f);
             g.fill(px + 4, by + 4, px + chip - 4, by + 18, argb(COLORS[i], current ? 0.35f : 1f));
-            g.renderOutline(px, by, chip, 30, argb(COLORS[i], over ? 1f : current ? 0.25f : 0.7f));
             g.drawCenteredString(font, NAMES[i], px + chip / 2, by + 20, argb(0xE0F4F8, current ? 0.35f : 0.95f));
             if (!current) hits.add(new Hit(px, by, chip, 30, () -> send(CortexRite.FLOOD, colour)));
         }

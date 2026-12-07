@@ -5,6 +5,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.phoenix.core.client.gui.forge.RiteUi;
 import net.phoenix.core.rebirth.Capstone;
 import net.phoenix.core.rebirth.rite.AscensionRite;
 import net.phoenix.core.rebirth.rite.S2CRitePacket;
@@ -96,11 +97,11 @@ public class AscensionRiteScreen extends RiteScreen {
         for (int k = 0; k < 3; k++) {
             int gx = (int) (cx() + (k - 1) * (gw + gap) - gw / 2f);
 
-            g.fill(gx, top, gx + gw, top + gh, argb(0x04141C, 0.9f));
+            RiteUi.cutFill(g, gx, top, gw, gh, 3, argb(0x04141C, 0.9f));
             int bandTop = top + gh - gh * AscensionRite.HI / range;
             int bandBot = top + gh - gh * AscensionRite.LO / range;
             g.fill(gx + 1, bandTop, gx + gw - 1, bandBot, argb(0x33FF88, 0.22f));
-            g.renderOutline(gx, top, gw, gh, argb(0x00B8A5, 0.8f));
+            RiteUi.cutBorder(g, gx, top, gw, gh, 3, argb(0x00B8A5, 0.8f));
             int vy = top + gh - gh * Mth.clamp(g(k), 0, range) / range;
             boolean in = g(k) >= AscensionRite.LO && g(k) <= AscensionRite.HI;
             g.fill(gx - 4, vy - 1, gx + gw + 4, vy + 2, argb(in ? COLORS[k] : 0xFF4444, 1f));
@@ -131,8 +132,7 @@ public class AscensionRiteScreen extends RiteScreen {
             int px = bx0 + (i % cols) * (bw + 6);
             int py = by0 + (i / cols) * (bh + 6);
             boolean over = mx >= px && mx < px + bw && my >= py && my < py + bh;
-            g.fill(px, py, px + bw, py + bh, over ? 0xFF0C3038 : 0xFF04161C);
-            g.renderOutline(px, py, bw, bh, argb(0x00E5CC, over ? 1f : 0.6f));
+            RiteUi.tile(g, px, py, bw, bh, 0x00E5CC, over, 1f);
             g.drawCenteredString(font, AscensionRite.NAMES[i], px + bw / 2, py + 4, argb(0xE0F8F8, 1f));
             int[] e = AscensionRite.EFFECT[i];
             g.drawCenteredString(font, String.format("%+d %+d %+d", e[0], e[1], e[2]), px + bw / 2, py + 14,

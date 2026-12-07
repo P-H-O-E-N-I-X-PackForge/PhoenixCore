@@ -191,18 +191,6 @@ public final class PftSteelAndBronzeRecipes {
                 new String[] { "PRP", "RFR", "PRP" }, "P", "phoenixcore:fiery_bronze_plate", "F",
                 "phoenixcore:fiery_bronze_frame", "R", "phoenixcore:fiery_bronze_rod");
 
-        PftCrafting.shaped(provider, "tantalite_ore_pftsteelandbronzerecipes", "17x gtceu:tantalite_ore",
-                new String[] { "PPP", "PPP", "PPP" }, "P", "phoenixcore:phoenix_feather");
-
-        PftCrafting.shaped(provider, "rubber_sapling_pftsteelandbronzerecipes", "16x gtceu:rubber_sapling",
-                new String[] { "   ", "   ", "  P" }, "P", "phoenixcore:phoenix_feather");
-
-        PftCrafting.shaped(provider, "apatite_ore_pftsteelandbronzerecipes", "17x gtceu:apatite_ore",
-                new String[] { "PPP", "PPP", "PP " }, "P", "phoenixcore:phoenix_feather");
-
-        PftCrafting.shaped(provider, "clay_ball_pftsteelandbronzerecipes", "64x minecraft:clay_ball",
-                new String[] { "P  ", "   ", "   " }, "P", "phoenixcore:phoenix_feather");
-
         PftCrafting.shaped(provider, "lv_machine_casing_pftsteelandbronzerecipes", "gtceu:lv_machine_casing",
                 new String[] { "PPP", "PWP", "PPP" }, "P", "phoenixcore:aurum_steel_plate", "W", "#c:tools/wrench");
 

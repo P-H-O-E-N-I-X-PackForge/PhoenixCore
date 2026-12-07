@@ -4,6 +4,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.sounds.SoundEvents;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.phoenix.core.client.gui.forge.RiteUi;
 import net.phoenix.core.client.nullwell.NullWellArt;
 import net.phoenix.core.rebirth.Capstone;
 import net.phoenix.core.rebirth.rite.NullWellRite;
@@ -118,8 +119,7 @@ public class NullWellRiteScreen extends RiteScreen {
             int px = bx + i * (bw + gap);
             boolean over = mx >= px && mx < px + bw && my >= by && my < by + 16;
             int col = i < 3 ? 0x7FE6FF : i > 3 ? 0xFF8A70 : 0xC8B8E8;
-            g.fill(px, by, px + bw, by + 16, over ? 0xFF_261340 : 0xFF_0E0618);
-            drawBorder(g, px, by, bw, 16, over ? col : (col & 0xFFFFFF) | 0xAA000000);
+            RiteUi.tile(g, px, by, bw, 16, col, over, 1f);
             g.drawCenteredString(font, LABELS[i], px + bw / 2, by + 4, col | 0xFF000000);
             hits.add(new Hit(px, by, bw, 16, () -> send(NullWellRite.ACT, choice)));
         }

@@ -1,22 +1,28 @@
 package net.phoenix.core.integration.gregvaults.common.multiblock;
 
 import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
+import com.gregtechceu.gtceu.api.machine.MetaMachine;
 import com.gregtechceu.gtceu.api.machine.feature.IMuiMachine;
 import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine;
 import com.gregtechceu.gtceu.api.machine.multiblock.part.MultiblockPartMachine;
+import com.gregtechceu.gtceu.api.mui.factory.MachineUIFactory;
 import com.gregtechceu.gtceu.api.multiblock.util.RelativeDirection;
 import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
 import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
+import com.gregtechceu.gtceu.common.machine.owner.MachineOwner;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -34,8 +40,10 @@ import brachy.modularui.screen.UISettings;
 import brachy.modularui.value.sync.PanelSyncManager;
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class VaultMachine extends MultiblockControllerMachine implements IMuiMachine {
 
@@ -146,13 +154,112 @@ public class VaultMachine extends MultiblockControllerMachine implements IMuiMac
                 iface.refreshHandlerFromVault();
             }
         }
+
+        indexStructure();
     }
 
     @Override
     public void invalidateStructure(@NotNull String substructureName) {
         super.invalidateStructure(substructureName);
+        unindexStructure();
         kickPlayers();
         totalSlots = 0;
+    }
+
+    @Override
+    public void onUnload() {
+        unindexStructure();
+        super.onUnload();
+    }
+
+    // ---------------------------------------------------------------- finding a vault from any of its blocks
+
+    private static final Map<ResourceKey<Level>, Map<Long, BlockPos>> STRUCTURE_INDEX = new ConcurrentHashMap<>();
+    private final List<Long> indexedPositions = new ArrayList<>();
+
+    /** The formed vault whose 5x5x5 structure contains the clicked block, or null. */
+    @Nullable
+    public static VaultMachine findFormedVault(Level level, BlockPos clicked) {
+        Map<Long, BlockPos> map = STRUCTURE_INDEX.get(level.dimension());
+        if (map == null) return null;
+        BlockPos controllerPos = map.get(clicked.asLong());
+        if (controllerPos == null) return null;
+        if (MetaMachine.getMachine(level, controllerPos) instanceof VaultMachine v && v.isFormed()) return v;
+        return null;
+    }
+
+    private void indexStructure() {
+        unindexStructure();
+        Level level = getLevel();
+        if (level == null || level.isClientSide) return;
+
+        Direction facing = getFrontFacing();
+        Direction upward = getUpwardsFacing();
+        boolean flipped = isFlipped();
+        Direction back = RelativeDirection.BACK.getRelativeFacing(facing, upward, flipped);
+        Direction right = RelativeDirection.RIGHT.getRelativeFacing(facing, upward, flipped);
+        Direction up = RelativeDirection.UP.getRelativeFacing(facing, upward, flipped);
+        Direction left = right.getOpposite();
+        Direction down = up.getOpposite();
+
+        Map<Long, BlockPos> map = STRUCTURE_INDEX.computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>());
+        BlockPos origin = getBlockPos().immutable();
+        // the pattern is 5 deep (the controller on the front layer), 5 tall and 5 wide, the controller centered
+        for (int d = 0; d <= 4; d++) {
+            for (int h = -2; h <= 2; h++) {
+                for (int w = -2; w <= 2; w++) {
+                    BlockPos p = origin
+                            .relative(back, d)
+                            .relative(h >= 0 ? up : down, Math.abs(h))
+                            .relative(w >= 0 ? right : left, Math.abs(w));
+                    long key = p.asLong();
+                    map.put(key, origin);
+                    indexedPositions.add(key);
+                }
+            }
+        }
+    }
+
+    private void unindexStructure() {
+        Level level = getLevel();
+        if (level != null && !indexedPositions.isEmpty()) {
+            Map<Long, BlockPos> map = STRUCTURE_INDEX.get(level.dimension());
+            if (map != null) {
+                BlockPos self = getBlockPos();
+                for (long key : indexedPositions) map.remove(key, self);
+            }
+        }
+        indexedPositions.clear();
+    }
+
+    /** Opens the vault screen, from the controller or from any other block of the vault. */
+    public InteractionResult openUiFor(ServerPlayer player) {
+        if (!isFormed()) return InteractionResult.PASS;
+        if (!MachineOwner.canOpenOwnerMachine(player, this)) return InteractionResult.FAIL;
+        MachineUIFactory.INSTANCE.open(player, this);
+        return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * Puts the stack into the vault wherever it fits: onto matching stacks first, then into empty slots. This is
+     * what a pipe or a hopper needs, because it does not know which slot is free.
+     */
+    public ItemStack insertAnywhere(ItemStack stack, boolean simulate) {
+        if (stack.isEmpty()) return ItemStack.EMPTY;
+        ItemStack remainder = stack.copy();
+
+        for (int slot = 0; slot < itemHandler.getSlots() && !remainder.isEmpty(); slot++) {
+            ItemStack stored = itemHandler.getStackInSlot(slot);
+            if (!stored.isEmpty() && ItemStack.isSameItemSameComponents(stored, remainder)) {
+                remainder = itemHandler.insertItem(slot, remainder, simulate);
+            }
+        }
+        for (int slot = 0; slot < itemHandler.getSlots() && !remainder.isEmpty(); slot++) {
+            if (itemHandler.getStackInSlot(slot).isEmpty()) {
+                remainder = itemHandler.insertItem(slot, remainder, simulate);
+            }
+        }
+        return remainder;
     }
 
     private void kickPlayers() {

@@ -1,14 +1,18 @@
 package net.phoenix.core.shop.reward;
 
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.GsonHelper;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.DynamicOps;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 
 public final class ShopRewardTypes {
 
-    private static final Map<String, Function<CompoundTag, ShopReward>> LOADERS = new HashMap<>();
+    private static final Map<String, BiFunction<JsonObject, DynamicOps<JsonElement>, ShopReward>> LOADERS = new HashMap<>();
 
     static {
         register(ItemShopReward.TYPE, ItemShopReward::load);
@@ -17,22 +21,22 @@ public final class ShopRewardTypes {
         register(ThreadShopReward.TYPE, ThreadShopReward::load);
     }
 
-    public static void register(String typeId, Function<CompoundTag, ShopReward> loader) {
+    public static void register(String typeId, BiFunction<JsonObject, DynamicOps<JsonElement>, ShopReward> loader) {
         LOADERS.put(typeId, loader);
     }
 
-    public static ShopReward load(CompoundTag tag) {
-        String type = tag.getString("type");
-        Function<CompoundTag, ShopReward> loader = LOADERS.get(type);
+    public static ShopReward load(JsonObject json, DynamicOps<JsonElement> ops) {
+        String type = GsonHelper.getAsString(json, "type");
+        var loader = LOADERS.get(type);
         if (loader == null) throw new IllegalArgumentException("Unknown shop reward type: " + type);
-        return loader.apply(tag.getCompound("data"));
+        return loader.apply(json, ops);
     }
 
-    public static CompoundTag save(ShopReward reward) {
-        CompoundTag tag = new CompoundTag();
-        tag.putString("type", reward.typeId());
-        tag.put("data", reward.save());
-        return tag;
+    public static JsonObject save(ShopReward reward, DynamicOps<JsonElement> ops) {
+        JsonObject json = new JsonObject();
+        json.addProperty("type", reward.typeId());
+        reward.save(ops).entrySet().forEach(e -> json.add(e.getKey(), e.getValue()));
+        return json;
     }
 
     public static java.util.Set<String> ids() {

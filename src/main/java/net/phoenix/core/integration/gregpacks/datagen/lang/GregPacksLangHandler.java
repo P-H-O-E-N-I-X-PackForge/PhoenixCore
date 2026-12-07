@@ -15,6 +15,71 @@ public class GregPacksLangHandler {
 
         provider.add("container.gregpacks.tab.inventory", "Omnipack Inventory");
         provider.add("container.gregpacks.tab.upgrades", "Upgrade Modules");
+        provider.add("key.gregpacks.toggle_jetpack", "Toggle Jetpack");
+        provider.add("container.gregpacks.tab.feeding", "Feeding Settings");
+        provider.add("container.gregpacks.feeding.state", "Feeding:");
+        provider.add("container.gregpacks.feeding.threshold", "Eat below: %s");
+        provider.add("container.gregpacks.feeding.tooltip.toggle", "§7Turns automatic eating on or off");
+        provider.add("container.gregpacks.feeding.tooltip.threshold.1",
+                "§7The pack eats food from its slots while your");
+        provider.add("container.gregpacks.feeding.tooltip.threshold.2",
+                "§7food level is below this (20 = as soon as you are hungry)");
+        provider.add("item.gregpacks.module.tooltip.feeding_threshold", "§aEats below food level:§r %s");
+        provider.add("container.gregpacks.crafting.replace_items", "Replace Items");
+        provider.add("container.gregpacks.crafting.tooltip.replace.1",
+                "§7Refills used up crafting items from the pack with the same item");
+        provider.add("container.gregpacks.crafting.tooltip.replace.2",
+                "§7Broken tools are replaced with a tool of the same type");
+        provider.add("container.gregpacks.tab.charging", "Charging");
+        provider.add("container.gregpacks.charging.per_item", "Charging Speed:");
+        provider.add("container.gregpacks.charging.rate", "§e%s§r EU/t");
+        provider.add("container.gregpacks.tab.voiding", "Voiding Settings");
+        provider.add("container.gregpacks.tab.toolbelt", "Toolbelt");
+        provider.add("container.gregpacks.toolbelt.auto_swap", "Auto-swap:");
+        provider.add("container.gregpacks.toolbelt.tooltip.auto_swap.1", "§7Replaces a broken tool in your hand");
+        provider.add("container.gregpacks.toolbelt.tooltip.auto_swap.2",
+                "§7with one of the same type from the belt, inventory or pack");
+        provider.add("container.gregpacks.void.state", "Voiding:");
+        provider.add("container.gregpacks.void.mode", "Mode:");
+        provider.add("container.gregpacks.void.on", "On");
+        provider.add("container.gregpacks.void.off", "Off");
+        provider.add("container.gregpacks.void.normal", "Normal");
+        provider.add("container.gregpacks.void.inverse", "Inverse");
+        provider.add("container.gregpacks.void.tooltip.toggle",
+                "§7Turns voiding on or off. With nothing listed, nothing is voided.");
+        provider.add("container.gregpacks.void.tooltip.normal", "§7Normal: void the listed items and matches");
+        provider.add("container.gregpacks.void.tooltip.inverse",
+                "§7Inverse: void everything except the listed items and matches");
+        provider.add("container.gregpacks.void.tooltip.add", "§7Click with an item to add it to the filter");
+        provider.add("container.gregpacks.void.tooltip.clear", "§7Click with an empty cursor to clear this slot");
+        provider.add("container.gregpacks.void.rules.label", "Patterns:");
+        provider.add("container.gregpacks.void.rules.hint", "id or #tag regex");
+        provider.add("container.gregpacks.void.rules.help.title", "§ePattern rules");
+        provider.add("container.gregpacks.void.rules.help.case", "§7One regex per line, not case sensitive");
+        provider.add("container.gregpacks.void.rules.help.item", "§7Item id: §fgregtech:.*_ore");
+        provider.add("container.gregpacks.void.rules.help.tag", "§7Tag: §f#c:ingots/.*");
+        provider.add("container.gregpacks.void.rules.help.full", "§7Must match the whole id. §f.*§7 = anything");
+        provider.add("container.gregpacks.void.rules.help.union", "§7Slots and rules both count. §cRed§7 = invalid");
+        provider.add("item.gregpacks.charging_module_1.tooltip",
+                "An upgrade module that adds charging slots to your OmniPack for charging items");
+        provider.add("item.gregpacks.charging_module_2.tooltip",
+                "An upgrade module that adds charging slots to your OmniPack for charging items faster");
+        provider.add("item.gregpacks.charging_module_3.tooltip",
+                "An upgrade module that adds charging slots to your OmniPack for charging items much faster");
+        provider.add("item.gregpacks.void_module_1.tooltip",
+                "An upgrade module that voids picked up items that are on its filter");
+        provider.add("item.gregpacks.void_module_2.tooltip",
+                "An upgrade module that voids picked up items using a larger filter and more advanced filtering options");
+        provider.add("item.gregpacks.toolbelt_module.tooltip",
+                "An upgrade module that adds a 16 slot toolbelt to your OmniPack, with a radial menu for swapping tools");
+        provider.add("item.gregpacks.module.tooltip.charge_multiplier", "§eCharging Speed Modifier:§r %sx");
+        provider.add("item.gregpacks.module.tooltip.void_slots", "§dFilter Slots:§r %s");
+        provider.add("item.gregpacks.module.tooltip.auto_swap_on", "§aAuto-swap On");
+        provider.add("item.gregpacks.module.tooltip.auto_swap_off", "§7Auto-swap Off");
+        provider.add("message.gregpacks.module_disabled", "§cThis module has been disabled in configs");
+        provider.add("message.gregpacks.toolbelt_blocked", "§cItem blacklisted from toolbelt");
+        provider.add("key.categories.gregpacks", "GregPacks");
+        provider.add("key.gregpacks.toolbelt", "Toolbelt Radial Menu");
         provider.add("container.gregpacks.tab.crafting", "Crafting");
         provider.add("container.gregpacks.tab.jetpack", "Jetpack Settings");
         provider.add("container.gregpacks.tab.magnet", "Magnet Settings");

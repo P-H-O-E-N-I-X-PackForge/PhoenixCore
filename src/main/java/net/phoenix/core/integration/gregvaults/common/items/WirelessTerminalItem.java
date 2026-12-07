@@ -91,8 +91,7 @@ public class WirelessTerminalItem extends Item implements TerminalUIHolder {
         public double getMultiplier() {
             PhoenixConfigs.WirelessTerminal cfg = PhoenixConfigs.INSTANCE.wirelessTerminal;
             return switch (this) {
-                case NONE -> 1.0;
-                case LV -> cfg.lvEmitterBonus;
+                case NONE, LV -> 1.0;
                 case MV -> cfg.mvEmitterBonus;
                 case HV -> cfg.hvEmitterBonus;
                 case EV -> cfg.evEmitterBonus;
@@ -120,7 +119,7 @@ public class WirelessTerminalItem extends Item implements TerminalUIHolder {
 
     public static EmitterTier getEmitterTier(ItemStack stack) {
         CompoundTag tag = StackNbt.getTag(stack);
-        if (tag == null || !tag.contains(TAG_EMITTER_TIER)) return EmitterTier.NONE;
+        if (tag == null || !tag.contains(TAG_EMITTER_TIER)) return EmitterTier.LV;
         return EmitterTier.fromLevel(tag.getInt(TAG_EMITTER_TIER));
     }
 
@@ -279,6 +278,10 @@ public class WirelessTerminalItem extends Item implements TerminalUIHolder {
 
         if (!vault.isFormed()) {
             tell(player, report, Component.translatable(KEY_VAULT_NOT_FORMED).withStyle(ChatFormatting.RED));
+            return null;
+        }
+
+        if (!com.gregtechceu.gtceu.common.machine.owner.MachineOwner.canOpenOwnerMachine(player, vault)) {
             return null;
         }
 

@@ -13,6 +13,8 @@ import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.phoenix.core.client.gui.forge.RiteShaders;
+import net.phoenix.core.client.gui.forge.RiteUi;
 import net.phoenix.core.common.machine.multiblock.electric.plasma.C2SPlasmaRingPacket;
 import net.phoenix.core.common.machine.multiblock.electric.plasma.PlasmaRing;
 import net.phoenix.core.common.machine.multiblock.electric.plasma.S2CPlasmaRingPacket;
@@ -189,6 +191,7 @@ public class PlasmaRingScreen extends Screen {
         hits.clear();
 
         g.fillGradient(0, 0, width, height, 0xFF040208, 0xFF10061A);
+        RiteShaders.draw(g, width, height, seconds, RiteShaders.PLASMA, CYAN, MAGENTA, 0.4f);
         g.pose().pushPose();
         if (shake > 0f) {
             g.pose().translate((rng.nextFloat() - 0.5f) * 8f * shake, (rng.nextFloat() - 0.5f) * 5f * shake, 0);
@@ -356,14 +359,13 @@ public class PlasmaRingScreen extends Screen {
             int sx = leftEdge ? x + i : x + w - i - strip;
             g.fill(sx, 0, sx + strip, height, argb(0x06030C, a));
         }
+        RiteUi.rail(g, leftEdge ? x + w - 6 : x + 6, 8, height - 8, !leftEdge, MAGENTA, ui);
     }
 
     private void button(GuiGraphics g, int x, int y, int w, int h, String label, int mx, int my, boolean enabled,
                         Runnable action) {
         boolean over = enabled && mx >= x && mx < x + w && my >= y && my < y + h;
-        g.fill(x, y, x + w, y + h, over ? argb(MAGENTA, 0.35f) : argb(0x0C0612, 0.85f));
-        g.renderOutline(x, y, w, h, enabled ? argb(MAGENTA, 0.85f) : 0xFF2A2036);
-        g.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2, enabled ? TEXT : 0xFF2A2036);
+        RiteUi.button(g, font, x, y, w, h, label, over, enabled, MAGENTA, 1f);
         if (enabled) hits.add(new Hit(x, y, w, h, action));
     }
 

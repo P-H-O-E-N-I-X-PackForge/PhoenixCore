@@ -8,6 +8,8 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.phoenix.core.client.gui.forge.CineScreen;
+import net.phoenix.core.client.gui.forge.RiteShaders;
+import net.phoenix.core.client.gui.forge.RiteUi;
 import net.phoenix.core.rebirth.Capstone;
 import net.phoenix.core.rebirth.rite.C2SRitePacket;
 import net.phoenix.core.rebirth.rite.S2CRitePacket;
@@ -80,6 +82,15 @@ public abstract class RiteScreen extends CineScreen {
     }
 
     @Override
+    protected int backdropStyle() {
+        return RiteShaders.styleFor(cap);
+    }
+
+    private static RiteUi.Frame frameFor(Capstone cap) {
+        return RiteUi.frameFor(cap);
+    }
+
+    @Override
     protected float introSeconds() {
         return 5.2f;
     }
@@ -97,8 +108,8 @@ public abstract class RiteScreen extends CineScreen {
         int y = bar() + 14;
         heading(g, "BINDING RITE", x, y, ui);
         y += 20;
-        g.drawString(font, font.plainSubstrByWidth(cap.displayName, w), x, y, argb(cap.color, ui), false);
-        y += 16;
+        RiteUi.plaque(g, font, cap.displayName, x, y - 2, w, 20, frameFor(cap), cap.color, ui);
+        y += 28;
         wrapped(g, rules(), x, y, w, 0xB8A890, ui);
         y += wrappedHeight(rules(), w) + 14;
         stats(g, x, y, ui);

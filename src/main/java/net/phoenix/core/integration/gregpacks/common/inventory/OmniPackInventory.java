@@ -12,6 +12,8 @@ public class OmniPackInventory extends SimpleContainer {
     private static final String TAG_ITEMS = "Items";
     private static final String TAG_UPGRADES = "Upgrades";
     private static final String TAG_SLOT = "Slot";
+    private static final String TAG_CHARGING = "ChargingItems";
+    private static final String TAG_TOOLBELT = "ToolbeltItems";
 
     public OmniPackInventory(int slots) {
         super(slots);
@@ -45,6 +47,58 @@ public class OmniPackInventory extends SimpleContainer {
         OmniPackInventory inv = new OmniPackInventory(slots);
         inv.loadUpgradesFromItem(stack);
         return inv;
+    }
+
+    // ---------------------------------------------------------------- charging slots
+
+    public void saveChargingToItem(ItemStack stack) {
+        saveListTo(stack, TAG_CHARGING);
+    }
+
+    public void loadChargingFromItem(ItemStack stack) {
+        loadListFrom(stack, TAG_CHARGING);
+    }
+
+    public static OmniPackInventory fromChargingItem(ItemStack stack, int slots) {
+        OmniPackInventory inv = new OmniPackInventory(slots);
+        inv.loadChargingFromItem(stack);
+        return inv;
+    }
+
+    public static boolean hasChargingItems(ItemStack stack) {
+        if (!StackNbt.hasTag(stack)) return false;
+        CompoundTag tag = StackNbt.getTag(stack);
+        return tag.contains(TAG_CHARGING, Tag.TAG_LIST) && !tag.getList(TAG_CHARGING, Tag.TAG_COMPOUND).isEmpty();
+    }
+
+    // ---------------------------------------------------------------- toolbelt contents, apart from the pack items
+
+    public void saveToolbeltToItem(ItemStack stack) {
+        saveListTo(stack, TAG_TOOLBELT);
+    }
+
+    public void loadToolbeltFromItem(ItemStack stack) {
+        loadListFrom(stack, TAG_TOOLBELT);
+    }
+
+    public static OmniPackInventory fromToolbeltItem(ItemStack stack, int slots) {
+        OmniPackInventory inv = new OmniPackInventory(slots);
+        inv.loadToolbeltFromItem(stack);
+        return inv;
+    }
+
+    private void saveListTo(ItemStack stack, String key) {
+        ListTag list = serializeToTag();
+        if (list.isEmpty()) {
+            if (StackNbt.hasTag(stack)) StackNbt.removeTagKey(stack, key);
+        } else {
+            StackNbt.getOrCreateTag(stack).put(key, list);
+        }
+    }
+
+    private void loadListFrom(ItemStack stack, String key) {
+        if (!StackNbt.hasTag(stack)) return;
+        deserializeFromTag(StackNbt.getTag(stack).getList(key, Tag.TAG_COMPOUND));
     }
 
     public ListTag serializeToTag() {

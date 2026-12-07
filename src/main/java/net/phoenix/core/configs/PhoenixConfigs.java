@@ -158,24 +158,24 @@ public class PhoenixConfigs {
         public double mvEmitterBonus = 2.0;
 
         @Configurable
-        @Configurable.Comment({ "The range multiplier applied by the HV emitter", "Default: 2.5" })
-        public double hvEmitterBonus = 2.5;
+        @Configurable.Comment({ "The range multiplier applied by the HV emitter", "Default: 3.0" })
+        public double hvEmitterBonus = 3.0;
 
         @Configurable
-        @Configurable.Comment({ "The range multiplier applied by the EV emitter", "Default: 3.0" })
-        public double evEmitterBonus = 3.0;
+        @Configurable.Comment({ "The range multiplier applied by the EV emitter", "Default: 4.0" })
+        public double evEmitterBonus = 4.0;
 
         @Configurable
-        @Configurable.Comment({ "The range multiplier applied by the IV emitter", "Default: 4.0" })
-        public double ivEmitterBonus = 4.0;
+        @Configurable.Comment({ "The range multiplier applied by the IV emitter", "Default: 5.0" })
+        public double ivEmitterBonus = 5.0;
 
         @Configurable
-        @Configurable.Comment({ "The range multiplier applied by the LuV emitter", "Default: 5.0" })
-        public double luvEmitterBonus = 5.0;
+        @Configurable.Comment({ "The range multiplier applied by the LuV emitter", "Default: 6.0" })
+        public double luvEmitterBonus = 6.0;
 
         @Configurable
-        @Configurable.Comment({ "The range multiplier applied by the ZPM emitter", "Default: 6.0" })
-        public double zpmEmitterBonus = 6.0;
+        @Configurable.Comment({ "The range multiplier applied by the ZPM emitter", "Default: 7.0" })
+        public double zpmEmitterBonus = 7.0;
 
         @Configurable
         @Configurable.Comment({ "The range multiplier applied by the UV emitter", "Default: 8.0" })
@@ -563,6 +563,14 @@ public class PhoenixConfigs {
             @Configurable
             @Configurable.Comment({ "Number of upgrade slots on the Basic OmniPack", "Default: 6" })
             public int basicPackUpgradeSlots = 6;
+            @Configurable
+            @Configurable.Comment({
+                    "EU/t each charging slot item receives on the Basic OmniPack, before the charging module multiplier",
+                    "Default: 128 (MV)" })
+            public int basicPackChargeRate = 128;
+            @Configurable
+            @Configurable.Comment({ "Charging slots on the Basic OmniPack (1-9)", "Default: 1" })
+            public int basicPackChargingSlots = 1;
         }
 
         public static class AdvancedPack {
@@ -580,6 +588,14 @@ public class PhoenixConfigs {
             @Configurable
             @Configurable.Comment({ "Number of upgrade slots on the Advanced OmniPack", "Default: 10" })
             public int advancedPackUpgradeSlots = 10;
+            @Configurable
+            @Configurable.Comment({
+                    "EU/t each charging slot item receives on the Advanced OmniPack, before the charging module multiplier",
+                    "Default: 2048 (EV)" })
+            public int advancedPackChargeRate = 2_048;
+            @Configurable
+            @Configurable.Comment({ "Charging slots on the Advanced OmniPack (1-9)", "Default: 2" })
+            public int advancedPackChargingSlots = 2;
         }
 
         public static class ElitePack {
@@ -596,6 +612,14 @@ public class PhoenixConfigs {
             @Configurable
             @Configurable.Comment({ "Number of upgrade slots on the Elite OmniPack", "Default: 16" })
             public int elitePackUpgradeSlots = 16;
+            @Configurable
+            @Configurable.Comment({
+                    "EU/t each charging slot item receives on the Elite OmniPack, before the charging module multiplier",
+                    "Default: 131072 (ZPM)" })
+            public int elitePackChargeRate = 131_072;
+            @Configurable
+            @Configurable.Comment({ "Charging slots on the Elite OmniPack (1-9)", "Default: 4" })
+            public int elitePackChargingSlots = 4;
         }
     }
 
@@ -629,16 +653,45 @@ public class PhoenixConfigs {
         @Configurable.Comment("EU capacity multiplier for the Energy Capacity Module III")
         public double energyModule3Bonus = 2.00;
         @Configurable
-        @Configurable.Comment("EU per tick cost of the Jetpack Module I")
-        public int jetpackModule1EUCost = 90;
+        @Configurable.Comment({ "EU per tick cost of the Jetpack Module I", "Default: 6" })
+        public int jetpackModule1EUCost = 6;
         @Configurable
-        @Configurable.Comment("EU per tick cost of the Jetpack Module II")
-        public int jetpackModule2EUCost = 30;
+        @Configurable.Comment({ "Base EU per tick cost of the Jetpack Module II",
+                "The real cost is this times the average of its speed and thrust settings", "Default: 18" })
+        public int jetpackModule2EUCost = 18;
         @Configurable
         @Configurable.Comment("Pickup radius in blocks of the Magnet Module I")
         public int magnetModule1Radius = 5;
         @Configurable
         @Configurable.Comment("Pickup radius in blocks of the Magnet Module II")
         public int magnetModule2Radius = 10;
+        @Configurable
+        @Configurable.Comment({ "Number of regex pattern rule lines of the Magnet Module II (1-16)", "Default: 8" })
+        public int magnetModule2Rules = 8;
+        @Configurable
+        @Configurable.Comment({ "Charge rate multiplier of the Charging Module I", "Default: 2.00" })
+        public double chargingModule1Multiplier = 2.00;
+        @Configurable
+        @Configurable.Comment({ "Charge rate multiplier of the Charging Module II", "Default: 4.00" })
+        public double chargingModule2Multiplier = 4.00;
+        @Configurable
+        @Configurable.Comment({ "Charge rate multiplier of the Charging Module III", "Default: 16.00" })
+        public double chargingModule3Multiplier = 16.00;
+        @Configurable
+        @Configurable.Comment({ "Number of filter slots of the Void Module I (1-81)", "Default: 16" })
+        public int voidModule1Slots = 16;
+        @Configurable
+        @Configurable.Comment({ "Number of filter slots of the Void Module II (1-81)", "Default: 36" })
+        public int voidModule2Slots = 36;
+        @Configurable
+        @Configurable.Comment({ "Number of regex pattern rule lines of the Void Module II (1-16)", "Default: 8" })
+        public int voidModule2Rules = 8;
+        @Configurable
+        @Configurable.Comment({
+                "Comma-separated list of module IDs to disable, e.g. \"crafting_module, jetpack_module_1, jetpack_module_2\"",
+                "Disabled modules can't be installed and installed copies stop working.",
+                "Use the registry names (the part after the colon). Unknown IDs are logged as warnings.",
+                "Default: none (nothing disabled)" })
+        public String disabledModules = "none";
     }
 }

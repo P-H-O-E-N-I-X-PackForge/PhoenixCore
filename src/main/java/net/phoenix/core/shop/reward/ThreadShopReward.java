@@ -1,12 +1,16 @@
 package net.phoenix.core.shop.reward;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.GsonHelper;
 import net.minecraft.world.item.ItemStack;
 import net.phoenix.core.integration.astral.item.AstralThreadCellItem;
 import net.phoenix.core.shop.RewardSpec;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.DynamicOps;
 
 public class ThreadShopReward implements ShopReward {
 
@@ -43,14 +47,14 @@ public class ThreadShopReward implements ShopReward {
     }
 
     @Override
-    public CompoundTag save() {
-        CompoundTag tag = new CompoundTag();
-        tag.putInt("amount", amount);
-        return tag;
+    public JsonObject save(DynamicOps<JsonElement> ops) {
+        JsonObject json = new JsonObject();
+        json.addProperty("amount", amount);
+        return json;
     }
 
-    public static ThreadShopReward load(CompoundTag tag) {
-        return new ThreadShopReward(tag.getInt("amount"));
+    public static ThreadShopReward load(JsonObject json, DynamicOps<JsonElement> ops) {
+        return new ThreadShopReward(GsonHelper.getAsInt(json, "amount"));
     }
 
     @Override

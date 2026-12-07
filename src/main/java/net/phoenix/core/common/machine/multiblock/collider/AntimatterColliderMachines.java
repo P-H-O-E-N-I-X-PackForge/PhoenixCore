@@ -45,7 +45,8 @@ public final class AntimatterColliderMachines {
                     Component.literal("§7a trap that leaks if the power fails and loses what does not fit."),
                     Component.literal("§7In POWER mode the trap is annihilated into a great deal of energy."),
                     Component.literal("§7In ITEMS mode it is condensed into rare materials in the output bus."),
-                    Component.literal("§7Shift-click with an empty hand to switch mode."),
+                    Component.literal(
+                            "§7Sneak-click for the controls, where the mode is switched. Right-click for the machine panel."),
                     Component.literal("§7Needs energy in and out, a fluid input hatch and an item output bus."))
             .pattern(definition -> {
                 var casing = Predicates.blocks(PhoenixBlocks.PHOENIX_ENRICHED_NEUTRONIUM_CASING.get());

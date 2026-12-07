@@ -12,7 +12,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.phoenix.core.shop.RewardSpec;
 import net.phoenix.core.shop.ShopEntry;
-import net.phoenix.core.shop.WorldShopData;
+import net.phoenix.core.shop.ShopStore;
 import net.phoenix.core.shop.reward.CommandShopReward;
 import net.phoenix.core.shop.reward.ItemShopReward;
 import net.phoenix.core.shop.reward.ResearchUnlockShopReward;
@@ -96,17 +96,24 @@ public record C2SAddShopEntryPacket(String name, ItemStack icon, int cost, List<
                 return;
             }
 
-            WorldShopData data = WorldShopData.get(player.serverLevel());
+            ShopStore data = ShopStore.get(player.serverLevel());
+            boolean saved;
             if (packet.editId != null) {
                 String requires = data.getEntries().stream().filter(e -> e.id.equals(packet.editId))
                         .map(e -> e.requires).findFirst().orElse("");
-                data.replaceEntry(packet.editId, new ShopEntry(packet.editId, packet.name, packet.icon.copy(),
+                saved = data.replaceEntry(packet.editId, new ShopEntry(packet.editId, packet.name, packet.icon.copy(),
                         packet.cost, rewards, packet.category, requires));
             } else {
-                data.addEntry(ShopEntry.create(packet.name, packet.icon.copy(), packet.cost, rewards,
+                saved = data.addEntry(ShopEntry.create(packet.name, packet.icon.copy(), packet.cost, rewards,
                         packet.category));
             }
 
+            if (!saved) {
+                player.displayClientMessage(Component
+                        .literal("Could not save config/phoenix_core/shop.json, see the log.")
+                        .withStyle(ChatFormatting.RED), false);
+                return;
+            }
             broadcastSync(data);
         });
     }
@@ -129,7 +136,7 @@ public record C2SAddShopEntryPacket(String name, ItemStack icon, int cost, List<
         }
     }
 
-    public static void broadcastSync(WorldShopData data) {
+    public static void broadcastSync(ShopStore data) {
         var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server == null) return;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {

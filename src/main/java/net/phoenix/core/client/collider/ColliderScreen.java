@@ -11,8 +11,11 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.phoenix.core.client.gui.forge.CineScreen;
+import net.phoenix.core.client.gui.forge.RiteShaders;
+import net.phoenix.core.client.gui.forge.RiteUi;
 import net.phoenix.core.common.machine.multiblock.collider.AntimatterColliderMachine;
 import net.phoenix.core.common.machine.multiblock.collider.ColliderPackets;
+import net.phoenix.core.rebirth.Capstone;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import org.joml.Matrix4f;
@@ -212,9 +215,10 @@ public class ColliderScreen extends CineScreen {
 
         if (!on) {
             float pulse = 0.55f + 0.45f * Mth.sin(seconds * 2.2f);
-            g.drawCenteredString(font, "DORMANT", (int) cx, (int) (cy + R + 14), argb(C_GOLD, 0.9f * pulse));
+            int dy = (int) Math.min(cy + R + 14, height - bar() - 34);
+            g.drawCenteredString(font, "DORMANT", (int) cx, dy, argb(C_GOLD, 0.9f * pulse));
             g.drawCenteredString(font, "The beams do not run until it is given power.", (int) cx,
-                    (int) (cy + R + 26), argb(C_DIM, 0.9f));
+                    dy + 12, argb(C_DIM, 0.9f));
         }
     }
 
@@ -225,13 +229,24 @@ public class ColliderScreen extends CineScreen {
     }
 
     @Override
+    protected int backdropStyle() {
+        return RiteShaders.styleFor(Capstone.ANTIMATTER_COLLIDER);
+    }
+
+    @Override
+    protected float backdropStrength() {
+        return 0.5f;
+    }
+
+    @Override
     protected void drawUi(GuiGraphics g, int mx, int my, float ui) {
         fadePanel(g, true, ui);
         AntimatterColliderMachine m = machine();
         int x = 14;
         int w = panelW() - 28;
         int y = bar() + 14;
-        heading(g, "ANTIMATTER COLLIDER", x, y, ui);
+        RiteUi.plaque(g, font, "ANTIMATTER COLLIDER", x, y - 2, w, 20, RiteUi.frameFor(Capstone.ANTIMATTER_COLLIDER),
+                Capstone.ANTIMATTER_COLLIDER.color, ui);
         y += 20;
         if (m == null || !m.isFormed()) {
             g.drawString(font, "The structure is not formed.", x, y, argb(C_DIM, ui), false);
@@ -276,7 +291,7 @@ public class ColliderScreen extends CineScreen {
         int ty = y + 13;
         g.fill(x, ty, x + w, ty + 5, argb(0x1A0C2A, ui));
         g.fill(x, ty, x + Math.round(w * m.beam() / 100f), ty + 5, argb(ANTI, 0.7f * ui));
-        g.renderOutline(x, ty, w, 5, argb(accent(), 0.5f * ui));
+        RiteUi.cutBorder(g, x, ty, w, 5, 2, argb(accent(), 0.5f * ui));
         int hx = x + Math.round(w * m.beam() / 100f);
         g.fill(hx - 2, ty - 3, hx + 2, ty + 8, argb(ANTI, ui));
         g.fill(hx - 1, ty - 2, hx + 1, ty + 7, argb(0xF4ECFF, ui));
@@ -287,7 +302,7 @@ public class ColliderScreen extends CineScreen {
         float fill = m.trap() / (float) AntimatterColliderMachine.TRAP_CAP;
         g.fill(x, y + 21, x + w, y + 25, argb(0x1A0C2A, ui));
         g.fill(x, y + 21, x + (int) (w * Mth.clamp(fill, 0f, 1f)), y + 25, argb(fill > 0.9f ? C_RED : ANTI, ui));
-        g.renderOutline(x, y + 21, w, 4, argb(accent(), 0.4f * ui));
+        RiteUi.cutBorder(g, x, y + 21, w, 4, 2, argb(accent(), 0.4f * ui));
         y += 34;
         stat(g, "UPKEEP", m.lit() ? power(m.energyUse()) : "needs power", m.lit() && !m.powerOk() ? C_RED : C_WHITE,
                 x, y, ui);
@@ -300,7 +315,7 @@ public class ColliderScreen extends CineScreen {
         y += 24;
         String tip = powerMode ? "Antimatter in the trap is annihilated for energy." :
                 "Antimatter condenses into rare materials: 50 for each item.";
-        wrapped(g, tip + " Shift-click the controller to switch.", x, y, w, 0xB8A8D0, ui);
+        wrapped(g, tip + " Use the buttons below to switch.", x, y, w, 0xB8A8D0, ui);
 
         button(g, 14, height - bar() - 24, 56, 15, "Close", mx, my, true, ui, this::onClose);
     }

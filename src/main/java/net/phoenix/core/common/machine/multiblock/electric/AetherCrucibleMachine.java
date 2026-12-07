@@ -143,6 +143,10 @@ public class AetherCrucibleMachine extends TierAwareMultiblockMachine {
         return HudModel.of("Aether Crucible")
                 .formed(this::isFormed)
                 .theme(net.phoenixvine.wiki.ui.hud.HudTheme.TEAL)
+                .hero(net.phoenixvine.wiki.ui.hud.Heroes.sigil(net.phoenixvine.wiki.ui.hud.Heroes.eased(
+                        () -> getRecipeLogic().isWorking() ?
+                                Math.max(0.2f, HudRecipes.progressPercent(this) / 100f) : 0.1f),
+                        net.phoenixvine.wiki.ui.hud.HudTheme.TEAL.accent()), 40)
                 .badge(() -> HudRecipes.badge(this))
                 .subtitle(() -> resonant() ? "Resonant: " + clock(catalystTicks) + " of work left" :
                         getFormationTier() >= 2 ? "Catalyst hatch ready: click it with a catalyst" :

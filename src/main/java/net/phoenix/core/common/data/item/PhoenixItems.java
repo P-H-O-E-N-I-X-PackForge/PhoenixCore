@@ -320,16 +320,21 @@ public class PhoenixItems {
             .lang("§cFlaming Dust")
             .register();
 
-    public static final ItemEntry<TooltipItem> PHOENIX_FEATHER = REGISTRATE
-            .item("phoenix_feather", p -> new TooltipItem(p,
+    public static final ItemEntry<PhoenixFeatherItem> PHOENIX_FEATHER = REGISTRATE
+            .item("phoenix_feather", p -> new PhoenixFeatherItem(p,
                     () -> Component.literal("A shimmering feather that pulses with the heat of a thousand suns.")
                             .withStyle(ChatFormatting.GOLD),
                     () -> Component.literal("Used to harness the ")
                             .withStyle(ChatFormatting.YELLOW)
                             .append(Component.literal("Phoenix Force").withStyle(ChatFormatting.GOLD))
-                            .append(Component.literal(" for extreme metallurgy.").withStyle(ChatFormatting.YELLOW))))
+                            .append(Component.literal(" for extreme metallurgy.").withStyle(ChatFormatting.YELLOW)),
+                    () -> Component.translatable("item.phoenixcore.phoenix_feather.shop_hint")
+                            .withStyle(ChatFormatting.GRAY)))
             .lang("§cFeather §6Of §cRebirth")
             .register();
 
-    public static void init() {}
+    public static void init() {
+        REGISTRATE.addRawLang("item.phoenixcore.phoenix_feather.shop_hint",
+                "Sneak + right-click to open the Phoenix Shop");
+    }
 }

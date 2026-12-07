@@ -11,7 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.phoenix.core.common.data.item.PhoenixItems;
 import net.phoenix.core.shop.ShopEntry;
-import net.phoenix.core.shop.WorldShopData;
+import net.phoenix.core.shop.ShopStore;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -36,7 +36,7 @@ public record C2SBuyShopEntryPacket(UUID entryId) implements CustomPacketPayload
             ServerPlayer player = ((net.minecraft.server.level.ServerPlayer) context.player());
             if (player == null) return;
 
-            WorldShopData data = WorldShopData.get(player.serverLevel());
+            ShopStore data = ShopStore.get(player.serverLevel());
             Optional<ShopEntry> match = data.getEntries().stream().filter(e -> e.id.equals(packet.entryId))
                     .findFirst();
             if (match.isEmpty()) {

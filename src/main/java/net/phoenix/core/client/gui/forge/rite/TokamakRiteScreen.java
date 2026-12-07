@@ -5,6 +5,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.phoenix.core.client.gui.forge.RiteUi;
 import net.phoenix.core.rebirth.Capstone;
 import net.phoenix.core.rebirth.rite.S2CRitePacket;
 import net.phoenix.core.rebirth.rite.TokamakRite;
@@ -104,9 +105,10 @@ public class TokamakRiteScreen extends RiteScreen {
         boolean lit = status == S2CRitePacket.BOUND || loss == 0;
         int hot = lit ? 0xFFFFFF : heat > 0.66f ? 0xFFE08A : heat > 0.33f ? 0xFF8A5C : 0x59A8FF;
 
-        float R = Math.min((width - panelW()) * 0.28f, height * 0.2f);
+        float R = Math.min((width - panelW()) * 0.28f, height * 0.16f);
         float tx = cx();
-        float ty = height * 0.27f;
+        float ty = height * 0.26f;
+        int fy = (int) (height * 0.54f);
 
         BufferBuilder buf = begin();
 
@@ -136,7 +138,8 @@ public class TokamakRiteScreen extends RiteScreen {
         end(buf);
         String reading = loss < 0 ? "cold plasma" : lit ? "IGNITION" :
                 String.format(java.util.Locale.ROOT, "confinement lost: %d", (int) loss);
-        g.drawCenteredString(font, reading, (int) tx, (int) (ty + R * 1.5f), argb(lit ? 0x7CF0B0 : 0xB8E8F0, 0.95f));
+        g.drawCenteredString(font, reading, (int) tx, (int) Math.min(ty + R * 1.12f + 12f, fy - 14f),
+                argb(lit ? 0x7CF0B0 : 0xB8E8F0, 0.95f));
 
         if (bound) return;
 
@@ -144,19 +147,14 @@ public class TokamakRiteScreen extends RiteScreen {
         int gap = 12;
         int total = 3 * colW + 2 * gap;
         int x0 = (int) (cx() - total / 2f);
-        int fy = (int) (height * 0.54f);
         for (int i = 0; i < 3; i++) {
             int fx = x0 + i * (colW + gap);
             int color = FEED_COLOR[i];
-            g.fill(fx, fy, fx + colW, fy + 62, 0xAA_020A10);
-            border(g, fx, fy, colW, 62, argb(color, 0.7f));
+            RiteUi.panel(g, fx, fy, colW, 62, color, 1f);
             g.drawCenteredString(font, FEED_NAMES[i], fx + colW / 2, fy + 5, argb(color, 0.95f));
+            g.fill(fx + 8, fy + 15, fx + colW - 8, fy + 16, argb(color, 0.35f));
             g.drawCenteredString(font, String.valueOf(mix[i]), fx + colW / 2, fy + 25, 0xFF_FFFFFF);
-            for (int k = 0; k < 10; k++) {
-                int px = fx + 5 + k * 6;
-                int hgt = 3 + k;
-                g.fill(px, fy + 56 - hgt, px + 4, fy + 56, k <= mix[i] ? argb(color, 0.95f) : argb(color, 0.2f));
-            }
+            RiteUi.pips(g, fx + 7, fy + 56, 10, mix[i] + 1, 4, 2, 3, 1, color, 1f);
             final int idx = i;
             if (seconds > introSeconds()) {
                 button2(g, fx + 4, fy + 20, 16, 16, "-", mx, my, () -> mix[idx] = Math.max(0, mix[idx] - 1));
@@ -174,9 +172,7 @@ public class TokamakRiteScreen extends RiteScreen {
 
     private void button2(GuiGraphics g, int x, int y, int w, int h, String label, int mx, int my, Runnable action) {
         boolean over = mx >= x && mx < x + w && my >= y && my < y + h;
-        g.fill(x, y, x + w, y + h, over ? 0xFF_0C3038 : 0xFF_04161C);
-        border(g, x, y, w, h, over ? 0xFF_00E5CC : 0xAA_00A8A0);
-        g.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2, over ? 0xFF_FFFFFF : 0xFF_BFEFF2);
+        RiteUi.button(g, font, x, y, w, h, label, over, true, 0x00E5CC, 1f);
         hits.add(new Hit(x, y, w, h, action));
     }
 

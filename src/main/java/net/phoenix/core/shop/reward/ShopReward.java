@@ -1,9 +1,12 @@
 package net.phoenix.core.shop.reward;
 
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.phoenix.core.shop.RewardSpec;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.DynamicOps;
 
 public interface ShopReward {
 
@@ -13,11 +16,7 @@ public interface ShopReward {
 
     String typeId();
 
-    CompoundTag save();
+    JsonObject save(DynamicOps<JsonElement> ops);
 
     RewardSpec toSpec();
-
-    static ShopReward load(CompoundTag tag) {
-        return ShopRewardTypes.load(tag);
-    }
 }

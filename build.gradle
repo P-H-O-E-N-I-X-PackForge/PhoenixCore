@@ -199,7 +199,11 @@ dependencies {
     annotationProcessor 'org.projectlombok:lombok:1.18.30'
 
     implementation("com.gregtechceu.gtceu:gtceu-${minecraft_version}:${gtm_version}") { transitive = false }
-    implementation("brachy.modularui:modularui-mc${minecraft_version}:${mui_version}") { transitive = false }
+    if (project.hasProperty('muiLocalJar')) {
+        implementation files(project.property('muiLocalJar'))
+    } else {
+        implementation("brachy.modularui:modularui-mc${minecraft_version}:${mui_version}") { transitive = false }
+    }
     implementation "com.tterrag.registrate:Registrate:${registrate_version}"
 
     // Phoenix suite

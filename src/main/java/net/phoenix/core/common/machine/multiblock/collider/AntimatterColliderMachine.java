@@ -15,7 +15,6 @@ import com.gregtechceu.gtceu.common.data.GTMaterials;
 import com.gregtechceu.gtceu.common.machine.multiblock.part.FluidHatchPartMachine;
 import com.gregtechceu.gtceu.common.machine.multiblock.part.ItemBusPartMachine;
 
-import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -26,7 +25,8 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 
-public class AntimatterColliderMachine extends MultiblockControllerMachine {
+public class AntimatterColliderMachine extends MultiblockControllerMachine
+                                       implements com.gregtechceu.gtceu.api.machine.feature.IMuiMachine {
 
     public static final int POWER = 0;
     public static final int ITEMS = 1;
@@ -332,19 +332,84 @@ public class AntimatterColliderMachine extends MultiblockControllerMachine {
     }
 
     @Override
-    public net.minecraft.world.InteractionResult onUse(com.gregtechceu.gtceu.utils.ExtendedUseOnContext context) {
-        if (isFormed() && net.phoenix.core.common.machine.multiblock.ScreenUse.opens(context.getItemInHand())) {
-            if (context.getPlayer().isShiftKeyDown()) {
+    public brachy.modularui.screen.ModularPanel<?> buildUI(brachy.modularui.factory.PosGuiData data,
+                                                           brachy.modularui.value.sync.PanelSyncManager syncManager,
+                                                           brachy.modularui.screen.UISettings settings) {
+        return net.phoenix.core.util.PatternErrorUi.with(this, syncManager,
+                net.phoenixvine.wiki.ui.hud.MachineHud.build(this, data, syncManager, settings, (id, value) -> {},
+                        this::hudModel));
+    }
 
-                if (!isRemote()) {
-                    control(1, mode == POWER ? ITEMS : POWER);
-                    context.getPlayer().displayClientMessage(Component.literal(
-                            mode == POWER ? "Collider: annihilating the trap for POWER." :
-                                    "Collider: condensing the trap into ITEMS."),
-                            true);
-                }
-                return net.minecraft.world.InteractionResult.sidedSuccess(isRemote());
-            }
+    private static float frac(double v, double max) {
+        return (float) Math.max(0.0, Math.min(1.0, v / max));
+    }
+
+    private net.phoenixvine.wiki.ui.hud.HudModel hudModel() {
+        var T = net.phoenixvine.wiki.ui.hud.HudTheme.NEON;
+        return net.phoenixvine.wiki.ui.hud.HudModel.of("Antimatter Collider")
+                .theme(T)
+                .formed(this::isFormed)
+                .hero(net.phoenixvine.wiki.ui.hud.Heroes.equaliser(
+                        net.phoenixvine.wiki.ui.hud.Heroes.eased(() -> lit() ? beam() / 100f : 0f),
+                        net.phoenixvine.wiki.ui.hud.Heroes.eased(() -> lit() ? trap() / 100f : 0f), T.accent(),
+                        T.accent2()), 40)
+                .badge(() -> !powerOk() ?
+                        new net.phoenixvine.wiki.ui.hud.HudModel.Badge("NO POWER",
+                                net.phoenixvine.wiki.ui.hud.HudModel.ORANGE) :
+                        !matterOk() ?
+                                new net.phoenixvine.wiki.ui.hud.HudModel.Badge("NO MATTER",
+                                        net.phoenixvine.wiki.ui.hud.HudModel.RED) :
+                                lit() ? new net.phoenixvine.wiki.ui.hud.HudModel.Badge("COLLIDING",
+                                        net.phoenixvine.wiki.ui.hud.HudModel.CYAN) :
+                                        new net.phoenixvine.wiki.ui.hud.HudModel.Badge("IDLE",
+                                                net.phoenixvine.wiki.ui.hud.HudModel.DIM))
+                .subtitle(() -> mode() == POWER ? "Burning antimatter for power" : "Making items from collisions")
+                .cells(() -> java.util.List.of(
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("MODE", mode() == POWER ? "Power" : "Items",
+                                "set on the full screen", net.phoenixvine.wiki.ui.hud.HudModel.CYAN),
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("BEAM", beam() + "%", "upkeep rises with it",
+                                net.phoenixvine.wiki.ui.hud.HudModel.PURPLE),
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("TRAP", trap() + "%", "antimatter burn rate",
+                                net.phoenixvine.wiki.ui.hud.HudModel.BLUE),
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("COLLISIONS", Integer.toString(collisions()),
+                                itemsMade() + " items made",
+                                net.phoenixvine.wiki.ui.hud.HudModel.GOLD),
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("POWER", energyUse() + " EU/t",
+                                powerOk() ? "supplied" : "short",
+                                powerOk() ? net.phoenixvine.wiki.ui.hud.HudModel.GREEN :
+                                        net.phoenixvine.wiki.ui.hud.HudModel.RED),
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("OUTPUT", emitting() + " EU/t",
+                                matterOk() ? "matter fed" : "no matter",
+                                matterOk() ? net.phoenixvine.wiki.ui.hud.HudModel.GREEN :
+                                        net.phoenixvine.wiki.ui.hud.HudModel.RED)))
+                .notes(() -> java.util.List.of(net.phoenixvine.wiki.ui.hud.HudModel.line(
+                        "Sneak-click with an empty hand for the full Collider screen.",
+                        net.phoenixvine.wiki.ui.hud.HudModel.MID)))
+                .math(() -> java.util.List.of(
+                        net.phoenixvine.wiki.ui.hud.HudModel.heading("BEAM"),
+                        net.phoenixvine.wiki.ui.hud.HudModel.line(
+                                "more beam makes more collisions, and costs more power to hold",
+                                net.phoenixvine.wiki.ui.hud.HudModel.MID),
+                        net.phoenixvine.wiki.ui.hud.HudModel.heading("TRAP"),
+                        net.phoenixvine.wiki.ui.hud.HudModel.line(
+                                "how much antimatter the trap may burn each tick in Power mode",
+                                net.phoenixvine.wiki.ui.hud.HudModel.MID),
+                        net.phoenixvine.wiki.ui.hud.HudModel.heading("NOW"),
+                        net.phoenixvine.wiki.ui.hud.HudModel.line("beam " + beam() + "%, trap " + trap() + "%",
+                                net.phoenixvine.wiki.ui.hud.HudModel.WHITE),
+                        net.phoenixvine.wiki.ui.hud.HudModel.line(
+                                collisions() + " collisions, " + itemsMade() + " items made",
+                                net.phoenixvine.wiki.ui.hud.HudModel.WHITE)))
+                .graph("beam %", net.phoenixvine.wiki.ui.hud.HudModel.PURPLE, () -> (float) beam(), 100.0f)
+                .graph("trap %", net.phoenixvine.wiki.ui.hud.HudModel.BLUE, () -> (float) trap(), 100.0f)
+                .graph("EU/t out", net.phoenixvine.wiki.ui.hud.HudModel.ORANGE, () -> (float) emitting(), 0.0f)
+                .graph("EU/t in", net.phoenixvine.wiki.ui.hud.HudModel.GREEN, () -> (float) energyUse(), 0.0f);
+    }
+
+    @Override
+    public net.minecraft.world.InteractionResult onUse(com.gregtechceu.gtceu.utils.ExtendedUseOnContext context) {
+        if (isFormed() && context.getPlayer().isShiftKeyDown() &&
+                net.phoenix.core.common.machine.multiblock.ScreenUse.opens(context.getItemInHand())) {
             if (context.getPlayer() instanceof net.minecraft.server.level.ServerPlayer player) {
                 net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
                         new ColliderPackets.Open(getBlockPos()));

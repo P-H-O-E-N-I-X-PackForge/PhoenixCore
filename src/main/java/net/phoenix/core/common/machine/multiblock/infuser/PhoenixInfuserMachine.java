@@ -22,7 +22,8 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 
-public class PhoenixInfuserMachine extends MultiblockControllerMachine {
+public class PhoenixInfuserMachine extends MultiblockControllerMachine
+                                   implements com.gregtechceu.gtceu.api.machine.feature.IMuiMachine {
 
     public static final int BURN = 0;
     public static final int RENEW = 1;
@@ -372,8 +373,73 @@ public class PhoenixInfuserMachine extends MultiblockControllerMachine {
     }
 
     @Override
+    public brachy.modularui.screen.ModularPanel<?> buildUI(brachy.modularui.factory.PosGuiData data,
+                                                           brachy.modularui.value.sync.PanelSyncManager syncManager,
+                                                           brachy.modularui.screen.UISettings settings) {
+        return net.phoenix.core.util.PatternErrorUi.with(this, syncManager,
+                net.phoenixvine.wiki.ui.hud.MachineHud.build(this, data, syncManager, settings, (id, value) -> {},
+                        this::hudModel));
+    }
+
+    private static float frac(double v, double max) {
+        return (float) Math.max(0.0, Math.min(1.0, v / max));
+    }
+
+    private net.phoenixvine.wiki.ui.hud.HudModel hudModel() {
+        var T = net.phoenixvine.wiki.ui.hud.HudTheme.EMBER;
+        return net.phoenixvine.wiki.ui.hud.HudModel.of("Phoenix Infuser")
+                .theme(T)
+                .formed(this::isFormed)
+                .hero(net.phoenixvine.wiki.ui.hud.Heroes.embers(
+                        net.phoenixvine.wiki.ui.hud.Heroes
+                                .eased(() -> lit() ? Math.max(0.15f, frac(heat(), 100.0)) : 0.08f),
+                        T.accent(),
+                        T.accent2()), 40)
+                .badge(() -> !powerOk() ?
+                        new net.phoenixvine.wiki.ui.hud.HudModel.Badge("NO POWER",
+                                net.phoenixvine.wiki.ui.hud.HudModel.ORANGE) :
+                        lit() ? new net.phoenixvine.wiki.ui.hud.HudModel.Badge("BURNING",
+                                net.phoenixvine.wiki.ui.hud.HudModel.GOLD) :
+                                new net.phoenixvine.wiki.ui.hud.HudModel.Badge("IDLE",
+                                        net.phoenixvine.wiki.ui.hud.HudModel.DIM))
+                .subtitle(() -> mode() == BURN ? "Burning items into ash" : "Renewing items with ash")
+                .cells(() -> java.util.List.of(
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("MODE", mode() == BURN ? "Burn" : "Renew",
+                                "set on the full screen", net.phoenixvine.wiki.ui.hud.HudModel.GOLD),
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("ASH", Integer.toString(ash()), "stored",
+                                net.phoenixvine.wiki.ui.hud.HudModel.MID),
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("HEAT",
+                                String.format(java.util.Locale.ROOT, "%.0f", heat()), "core temperature",
+                                net.phoenixvine.wiki.ui.hud.HudModel.ORANGE),
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("BURNED", Integer.toString(burned()), "items",
+                                net.phoenixvine.wiki.ui.hud.HudModel.RED),
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("RENEWED", Integer.toString(renewed()), "items",
+                                net.phoenixvine.wiki.ui.hud.HudModel.GREEN),
+                        net.phoenixvine.wiki.ui.hud.HudModel.cell("RESERVE", reserveKilo() + " kEU",
+                                energyUse() + " EU/t in",
+                                powerOk() ? net.phoenixvine.wiki.ui.hud.HudModel.CYAN :
+                                        net.phoenixvine.wiki.ui.hud.HudModel.RED)))
+                .notes(() -> java.util.List.of(net.phoenixvine.wiki.ui.hud.HudModel.line(
+                        "Sneak-click with an empty hand for the full Infuser screen.",
+                        net.phoenixvine.wiki.ui.hud.HudModel.MID)))
+                .math(() -> java.util.List.of(
+                        net.phoenixvine.wiki.ui.hud.HudModel.heading("BURN"),
+                        net.phoenixvine.wiki.ui.hud.HudModel.line("items are burned to ash, which fills the reserve",
+                                net.phoenixvine.wiki.ui.hud.HudModel.MID),
+                        net.phoenixvine.wiki.ui.hud.HudModel.heading("RENEW"),
+                        net.phoenixvine.wiki.ui.hud.HudModel.line("ash is spent to renew worn items",
+                                net.phoenixvine.wiki.ui.hud.HudModel.MID),
+                        net.phoenixvine.wiki.ui.hud.HudModel.heading("NOW"),
+                        net.phoenixvine.wiki.ui.hud.HudModel.line(ash() + " ash, " + reserveKilo() + " kEU in reserve",
+                                net.phoenixvine.wiki.ui.hud.HudModel.WHITE)))
+                .graph("heat", net.phoenixvine.wiki.ui.hud.HudModel.ORANGE, () -> (float) heat(), 0.0f)
+                .graph("reserve kEU", net.phoenixvine.wiki.ui.hud.HudModel.CYAN, () -> (float) reserveKilo(), 0.0f)
+                .graph("EU/t", net.phoenixvine.wiki.ui.hud.HudModel.GREEN, () -> (float) energyUse(), 0.0f);
+    }
+
+    @Override
     public net.minecraft.world.InteractionResult onUse(com.gregtechceu.gtceu.utils.ExtendedUseOnContext context) {
-        if (isFormed() && !context.getPlayer().isShiftKeyDown() &&
+        if (isFormed() && context.getPlayer().isShiftKeyDown() &&
                 net.phoenix.core.common.machine.multiblock.ScreenUse.opens(context.getItemInHand())) {
             if (context.getPlayer() instanceof net.minecraft.server.level.ServerPlayer player) {
                 net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,

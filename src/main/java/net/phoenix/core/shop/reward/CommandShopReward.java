@@ -1,9 +1,13 @@
 package net.phoenix.core.shop.reward;
 
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.GsonHelper;
 import net.phoenix.core.shop.RewardSpec;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.DynamicOps;
 
 public class CommandShopReward implements ShopReward {
 
@@ -34,14 +38,14 @@ public class CommandShopReward implements ShopReward {
     }
 
     @Override
-    public CompoundTag save() {
-        CompoundTag tag = new CompoundTag();
-        tag.putString("command", command);
-        return tag;
+    public JsonObject save(DynamicOps<JsonElement> ops) {
+        JsonObject json = new JsonObject();
+        json.addProperty("command", command);
+        return json;
     }
 
-    public static CommandShopReward load(CompoundTag tag) {
-        return new CommandShopReward(tag.getString("command"));
+    public static CommandShopReward load(JsonObject json, DynamicOps<JsonElement> ops) {
+        return new CommandShopReward(GsonHelper.getAsString(json, "command"));
     }
 
     @Override

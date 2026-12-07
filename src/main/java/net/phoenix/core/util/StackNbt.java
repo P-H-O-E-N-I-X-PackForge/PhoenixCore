@@ -2,6 +2,7 @@ package net.phoenix.core.util;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -45,7 +46,11 @@ public final class StackNbt {
     }
 
     public static void saveInto(ItemStack stack, CompoundTag into) {
-        if (!stack.isEmpty()) stack.save(NbtRegistries.PROVIDER, into);
+        if (stack.isEmpty()) return;
+        Tag saved = stack.save(NbtRegistries.PROVIDER, into);
+        if (saved instanceof CompoundTag c && c != into) {
+            for (String k : c.getAllKeys()) into.put(k, c.get(k));
+        }
     }
 
     public static ItemStack loadStack(CompoundTag tag) {
@@ -58,7 +63,11 @@ public final class StackNbt {
     }
 
     public static void saveFluidInto(FluidStack fluid, CompoundTag into) {
-        if (!fluid.isEmpty()) fluid.save(NbtRegistries.PROVIDER, into);
+        if (fluid.isEmpty()) return;
+        Tag saved = fluid.save(NbtRegistries.PROVIDER, into);
+        if (saved instanceof CompoundTag c && c != into) {
+            for (String k : c.getAllKeys()) into.put(k, c.get(k));
+        }
     }
 
     public static FluidStack loadFluid(CompoundTag tag) {

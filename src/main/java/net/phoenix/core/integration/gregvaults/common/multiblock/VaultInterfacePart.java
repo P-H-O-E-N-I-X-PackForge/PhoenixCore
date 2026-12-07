@@ -337,6 +337,8 @@ public class VaultInterfacePart extends MultiblockPartMachine implements IMuiMac
 
         @Nullable
         private ItemStackHandler delegate = null;
+        @Nullable
+        private VaultMachine vaultRef = null;
 
         public VaultItemHandlerTrait() {
             super();
@@ -347,10 +349,12 @@ public class VaultInterfacePart extends MultiblockPartMachine implements IMuiMac
         void updateHandler() {
             VaultMachine vault = getVault();
             delegate = vault != null ? vault.getItemHandler() : null;
+            vaultRef = vault;
         }
 
         void clearHandler() {
             delegate = null;
+            vaultRef = null;
         }
 
         @Override
@@ -377,7 +381,10 @@ public class VaultInterfacePart extends MultiblockPartMachine implements IMuiMac
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return delegate != null && canInputItems() ? delegate.insertItem(slot, stack, simulate) : stack;
+            // the vault is one big store, so which slot was asked for does not matter
+            if (delegate == null || !canInputItems() || stack.isEmpty()) return stack;
+            return vaultRef != null ? vaultRef.insertAnywhere(stack, simulate) :
+                    delegate.insertItem(slot, stack, simulate);
         }
 
         @Override
@@ -393,7 +400,7 @@ public class VaultInterfacePart extends MultiblockPartMachine implements IMuiMac
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return delegate != null && canInputItems() && delegate.isItemValid(slot, stack);
+            return delegate != null && canInputItems();
         }
     }
 }

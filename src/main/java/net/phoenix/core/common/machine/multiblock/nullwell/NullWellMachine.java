@@ -480,7 +480,7 @@ public class NullWellMachine extends MultiblockControllerMachine implements IMui
 
     @Override
     public net.minecraft.world.InteractionResult onUse(com.gregtechceu.gtceu.utils.ExtendedUseOnContext context) {
-        if (isFormed() && !context.getPlayer().isShiftKeyDown() &&
+        if (isFormed() && context.getPlayer().isShiftKeyDown() &&
                 net.phoenix.core.common.machine.multiblock.ScreenUse.opens(context.getItemInHand())) {
             if (context.getPlayer() instanceof net.minecraft.server.level.ServerPlayer player) {
                 net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
@@ -529,13 +529,10 @@ public class NullWellMachine extends MultiblockControllerMachine implements IMui
 
                 @Override
                 public void set(int which, int value) {
-                    {
-                        var out = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),
-                                getLevel().registryAccess());
+                    syncManager.callSyncedAction("null_well_control", out -> {
                         out.writeVarInt(which);
                         out.writeVarInt(value);
-                        syncManager.callSyncedAction("null_well_control", out);
-                    }
+                    });
                 }
 
                 @Override

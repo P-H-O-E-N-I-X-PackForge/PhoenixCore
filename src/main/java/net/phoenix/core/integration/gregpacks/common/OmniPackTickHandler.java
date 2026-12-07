@@ -16,31 +16,53 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.phoenix.core.PhoenixCore;
 import net.phoenix.core.configs.PhoenixConfigs;
 import net.phoenix.core.integration.gregpacks.common.block.OmniPackBlockEntity;
+import net.phoenix.core.integration.gregpacks.common.energy.OmniPackCharger;
 import net.phoenix.core.integration.gregpacks.common.inventory.OmniPackInventory;
 import net.phoenix.core.integration.gregpacks.common.inventory.OmniPackMenu;
 import net.phoenix.core.integration.gregpacks.common.item.OmniPackItem;
 import net.phoenix.core.integration.gregpacks.common.item.OmniPackTier;
 import net.phoenix.core.integration.gregpacks.common.registry.OmniPackBlockItem;
 import net.phoenix.core.integration.gregpacks.common.upgrade.UpgradeEffects;
+import net.phoenix.core.integration.gregpacks.common.util.FeedingConfigHelper;
 import net.phoenix.core.integration.gregpacks.common.util.JetpackConfigHelper;
 import net.phoenix.core.integration.gregpacks.common.util.MagnetConfigHelper;
 import net.phoenix.core.integration.gregpacks.common.util.PackSettings;
+import net.phoenix.core.integration.gregpacks.common.util.WornPackHelper;
+import net.phoenix.core.integration.gregpacks.network.CPacketJetpackControl;
 import net.phoenix.core.integration.gregpacks.network.CPacketKeyState;
 import net.phoenix.core.integration.gregpacks.network.SPacketJetpackThrust;
 import net.phoenix.core.util.StackNbt;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @EventBusSubscriber(modid = PhoenixCore.MOD_ID)
 public class OmniPackTickHandler {
 
     private static final int TICK_INTERVAL = 10;
     private static final String TAG_EU = "StoredEU";
+    private static final String TAG_JETPACK_FLIGHT = "phoenixcore_jetpack_flight";
+
+    // A player is in JETPACK_TICKS while the jetpack is engaged (the value is how long). It ends on touching the
+    // ground, taking the pack off, a double tap on space or the toggle key.
+    private static final Map<UUID, Integer> JETPACK_TICKS = new ConcurrentHashMap<>();
+    // Players who just stopped the jetpack while still holding space: no re-engaging until space is released
+    private static final Set<UUID> JETPACK_LOCK = ConcurrentHashMap.newKeySet();
+    // A double tap only stops the jetpack after it has run this long (0.5 s), so tapping twice to lift off is safe
+    private static final int JETPACK_DOUBLE_TAP_MIN_TICKS = 10;
+    // Ticks after engaging during which being on the ground does not end it (lifting off from the ground)
+    private static final int JETPACK_GROUND_GRACE = 3;
+    // Jetpack II horizontal speed is reduced by this much at the maximum speed setting (5), ramping in from 3
+    private static final float JETPACK_MAX_SPEED_REDUCTION = 0.20f;
 
     @SubscribeEvent
     public static void onContainerClose(PlayerContainerEvent.Close event) {
@@ -59,6 +81,8 @@ public class OmniPackTickHandler {
         if (menu.getCraftingContainer() != null) menu.getCraftingContainer().forceSave();
         menu.getPackInventory().saveToItem(packStack);
         menu.getUpgradeInventory().saveUpgradesToItem(packStack);
+        menu.getChargingInventory().saveChargingToItem(packStack);
+        menu.getToolbeltInventory().saveToolbeltToItem(packStack);
         player.getInventory().setChanged();
 
         int packSlot = menu.getPackSlotIndex();
@@ -75,27 +99,31 @@ public class OmniPackTickHandler {
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
-        Level level = player.level();
-        if (level.isClientSide) return;
+        if (player.level().isClientSide) return;
 
-        ItemStack activeStack = findPackInCurios(player);
-        boolean canJetpack = activeStack != null && !activeStack.isEmpty();
+        setJetpackFlight(player, tickPack(player, player.level()));
+    }
 
-        if (activeStack == null || activeStack.isEmpty()) {
-            ItemStack chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
-            if (getTier(chest) != null) {
-                activeStack = chest;
-                canJetpack = true;
-            } else {
-                activeStack = findPackInInventory(player);
-                canJetpack = false;
-            }
+    /** Runs what the player's pack does each tick. Returns true while the jetpack is flying the player. */
+    private static boolean tickPack(Player player, Level level) {
+        ItemStack activeStack = WornPackHelper.find(player);
+        boolean canJetpack = !activeStack.isEmpty();
+
+        if (activeStack.isEmpty()) {
+            activeStack = findPackInInventory(player);
+            canJetpack = false;
         }
 
-        if (activeStack == null || activeStack.isEmpty()) return;
+        if (activeStack == null || activeStack.isEmpty()) {
+            clearJetpack(player.getUUID());
+            return false;
+        }
 
         OmniPackTier tier = getTier(activeStack);
-        if (tier == null) return;
+        if (tier == null) {
+            clearJetpack(player.getUUID());
+            return false;
+        }
 
         OmniPackInventory upgInv = OmniPackInventory.fromUpgradeItem(activeStack, tier.defaultMaxUpgrades);
         UpgradeEffects effects = new UpgradeEffects(tier, upgInv);
@@ -104,26 +132,25 @@ public class OmniPackTickHandler {
             applyMagnet(player, level, effects.magnetRadius, effects.magnetModule);
         }
 
-        if (player.tickCount % TICK_INTERVAL == 0) {
-            if (effects.hasFeeding && PackSettings.isEnabled(activeStack, PackSettings.Module.FEEDING)) {
-                applyFeeding(player, activeStack, effects);
-            }
-        }
+        if (player.tickCount % TICK_INTERVAL == 0) feedFromFirstPack(player, activeStack);
 
+        // EU in from batteries in the inventory, EU out into the charging slots
         if (PackSettings.isEnabled(activeStack, PackSettings.Module.CHARGING)) {
             applyBatteryPull(player, activeStack, effects);
-        }
-        OmniPackMenu openMenu = null;
-        if (player.containerMenu instanceof OmniPackMenu opm && opm.getSourceBlockEntity() == null &&
-                opm.getActiveStack() == activeStack) {
-            openMenu = opm;
-        }
-        if (PackSettings.isEnabled(activeStack, PackSettings.Module.CHARGING)) {
+            OmniPackMenu openMenu = null;
+            if (player.containerMenu instanceof OmniPackMenu opm && opm.getSourceBlockEntity() == null &&
+                    opm.getActiveStack() == activeStack) {
+                openMenu = opm;
+            }
             applyCharging(activeStack, effects, openMenu);
         }
 
-        if (canJetpack && PackSettings.isEnabled(activeStack, PackSettings.Module.JETPACK))
-            applyJetpack(player, activeStack, effects, upgInv);
+        // the jetpack only works while the pack is worn
+        if (!canJetpack || !PackSettings.isEnabled(activeStack, PackSettings.Module.JETPACK)) {
+            clearJetpack(player.getUUID());
+            return false;
+        }
+        return applyJetpack(player, activeStack, effects, upgInv);
     }
 
     private static void applyBatteryPull(Player player, ItemStack packStack, UpgradeEffects effects) {
@@ -148,7 +175,7 @@ public class OmniPackTickHandler {
 
                 IElectricItem electric = stack.getCapability(GTCapability.CAPABILITY_ELECTRIC_ITEM);
                 if (electric != null) {
-                    if (electric.canProvideChargeExternally()) {
+                    if (electric.canProvideChargeExternally() && electric.isDischargeMode()) {
                         long pulled = electric.discharge(cap - stored, Integer.MAX_VALUE, false, true, false);
                         if (pulled > 0) {
                             stored += pulled;
@@ -182,63 +209,23 @@ public class OmniPackTickHandler {
         }
     }
 
+    /** Pushes the pack's EU into the items in its charging slots. */
     private static void applyCharging(ItemStack packStack, UpgradeEffects effects, OmniPackMenu openMenu) {
-        long cap = effects.totalEnergyStorage;
-        if (cap <= 0) return;
+        if (!effects.hasCharging || effects.chargeRatePerItem <= 0) return;
 
         long stored = getStoredEU(packStack);
         if (stored <= 0) return;
+        if (openMenu == null && !OmniPackInventory.hasChargingItems(packStack)) return;
 
-        var energyCfg = com.gregtechceu.gtceu.config.ConfigHolder.INSTANCE.compat.energy;
-        boolean feEnabled = energyCfg.enableFEConverters;
-        int euToFe = Math.max(1, energyCfg.euToFeRatio);
+        OmniPackInventory chargeInv = openMenu != null ? openMenu.getChargingInventory() :
+                OmniPackInventory.fromChargingItem(packStack, OmniPackCharger.MAX_SLOTS);
 
-        OmniPackInventory packInv = openMenu != null ? openMenu.getPackInventory() :
-                OmniPackInventory.fromItem(packStack, effects.totalSlots);
+        long used = OmniPackCharger.chargeSlots(chargeInv, effects.chargingSlots, stored, effects.chargeRatePerItem);
+        if (used <= 0) return;
 
-        boolean dirty = false;
-
-        for (int i = 0; i < packInv.getContainerSize(); i++) {
-            if (stored <= 0) break;
-            ItemStack content = packInv.getItem(i);
-            if (content.isEmpty()) continue;
-
-            IElectricItem electric = content.getCapability(GTCapability.CAPABILITY_ELECTRIC_ITEM);
-            if (electric != null) {
-
-                if (!electric.canProvideChargeExternally() && electric.chargeable()) {
-                    long charged = electric.charge(Math.min(stored, electric.getTransferLimit()), Integer.MAX_VALUE,
-                            false, false);
-                    if (charged > 0) {
-                        stored -= charged;
-                        dirty = true;
-                    }
-                }
-                continue;
-            }
-
-            if (!feEnabled) continue;
-            IEnergyStorage fe = content.getCapability(Capabilities.EnergyStorage.ITEM);
-            if (fe == null || fe.canExtract() || !fe.canReceive()) continue;
-
-            long euBudget = Math.min(stored, Integer.MAX_VALUE / euToFe);
-            int accepted = fe.receiveEnergy((int) (euBudget * euToFe), true);
-            long euUsed = accepted / euToFe;
-            if (euUsed <= 0) continue;
-
-            int sent = fe.receiveEnergy((int) (euUsed * euToFe), false);
-            long used = Math.min(stored, (sent + euToFe - 1L) / euToFe);
-            if (used > 0) {
-                stored -= used;
-                dirty = true;
-            }
-        }
-
-        if (dirty) {
-            packInv.saveToItem(packStack);
-            setStoredEU(packStack, stored, cap);
-            if (openMenu != null) openMenu.broadcastChanges();
-        }
+        chargeInv.saveChargingToItem(packStack);
+        setStoredEU(packStack, stored - used, effects.totalEnergyStorage);
+        if (openMenu != null) openMenu.broadcastChanges();
     }
 
     public static ItemStack findActivePack(Player player) {
@@ -287,50 +274,150 @@ public class OmniPackTickHandler {
         }
     }
 
-    private static void applyFeeding(Player player, ItemStack packStack, UpgradeEffects effects) {
-        if (player.getFoodData().getFoodLevel() >= 20) return;
+    /** Packs the player carries: the worn ones first (back slot, then chest), then the inventory in slot order. */
+    private static List<ItemStack> carriedPacks(Player player, ItemStack worn) {
+        List<ItemStack> packs = new java.util.ArrayList<>();
+        if (!worn.isEmpty()) packs.add(worn);
+        for (ItemStack stack : player.getInventory().armor) {
+            if (stack != worn && getTier(stack) != null) packs.add(stack);
+        }
+        for (ItemStack stack : player.getInventory().items) {
+            if (stack != worn && getTier(stack) != null) packs.add(stack);
+        }
+        for (ItemStack stack : player.getInventory().offhand) {
+            if (stack != worn && getTier(stack) != null) packs.add(stack);
+        }
+        return packs;
+    }
 
-        OmniPackInventory packInv = OmniPackInventory.fromItem(packStack, effects.totalSlots);
-        for (int i = 0; i < packInv.getContainerSize(); i++) {
-            ItemStack food = packInv.getItem(i);
-            if (food.isEmpty()) continue;
-            FoodProperties props = food.getItem().getFoodProperties(food, player);
-            if (props == null) continue;
-
-            player.getFoodData().eat(props);
-            food.shrink(1);
-            if (food.isEmpty()) packInv.setItem(i, ItemStack.EMPTY);
-            packInv.saveToItem(packStack);
-            player.getInventory().setChanged();
-            break;
+    /** Looks through every pack, and eats from the first one that has a Feeding module and a food it may eat. */
+    private static void feedFromFirstPack(Player player, ItemStack worn) {
+        for (ItemStack pack : carriedPacks(player, worn)) {
+            OmniPackTier tier = getTier(pack);
+            if (tier == null) continue;
+            OmniPackInventory upgInv = OmniPackInventory.fromUpgradeItem(pack, tier.defaultMaxUpgrades);
+            UpgradeEffects effects = new UpgradeEffects(tier, upgInv);
+            if (!effects.hasFeeding || !PackSettings.isEnabled(pack, PackSettings.Module.FEEDING)) continue;
+            if (applyFeeding(player, pack, effects, upgInv)) return;
         }
     }
 
-    private static void applyJetpack(Player player, ItemStack packStack, UpgradeEffects effects,
-                                     OmniPackInventory upgInv) {
+    private static boolean applyFeeding(Player player, ItemStack packStack, UpgradeEffects effects,
+                                        OmniPackInventory upgInv) {
+        ItemStack module = FeedingConfigHelper.findModule(upgInv);
+        int threshold = FeedingConfigHelper.getThreshold(module);
+        if (player.getFoodData().getFoodLevel() >= threshold) return true;
+
+        OmniPackInventory packInv = OmniPackInventory.fromItem(packStack, effects.totalSlots);
+        int slot = FeedingConfigHelper.pickFood(module, player, packInv);
+        if (slot < 0) return false;
+        ItemStack food = packInv.getItem(slot);
+        FoodProperties props = food.getItem().getFoodProperties(food, player);
+        if (props == null) return false;
+
+        player.getFoodData().eat(props);
+        food.shrink(1);
+        if (food.isEmpty()) packInv.setItem(slot, ItemStack.EMPTY);
+        packInv.saveToItem(packStack);
+        player.getInventory().setChanged();
+        return true;
+    }
+
+    // ---------------------------------------------------------------- jetpack state
+
+    private static void clearJetpack(UUID id) {
+        JETPACK_TICKS.remove(id);
+        JETPACK_LOCK.remove(id);
+    }
+
+    // Stops the jetpack. If space is still held it cannot re-engage until space is released.
+    private static void stopJetpack(Player player) {
+        UUID id = player.getUUID();
+        JETPACK_TICKS.remove(id);
+        if (CPacketKeyState.isJumping(player)) JETPACK_LOCK.add(id);
+    }
+
+    /**
+     * Called by CPacketJetpackControl. DOUBLE_TAP stops a jetpack that has been running for at least half a second.
+     * TOGGLE stops a running jetpack, or starts hovering while in the air (on the ground use space to lift off).
+     */
+    public static void handleJetpackControl(ServerPlayer player, int action) {
+        ItemStack pack = WornPackHelper.find(player);
+        if (pack.isEmpty()) {
+            clearJetpack(player.getUUID());
+            return;
+        }
+        OmniPackTier tier = getTier(pack);
+        if (tier == null) return;
+
+        UpgradeEffects effects = new UpgradeEffects(tier,
+                OmniPackInventory.fromUpgradeItem(pack, tier.defaultMaxUpgrades));
         if (!effects.hasJetpack1 && !effects.hasJetpack2) return;
+
+        UUID id = player.getUUID();
+        Integer ticks = JETPACK_TICKS.get(id);
+
+        if (action == CPacketJetpackControl.DOUBLE_TAP) {
+            if (ticks != null && ticks >= JETPACK_DOUBLE_TAP_MIN_TICKS) stopJetpack(player);
+        } else if (action == CPacketJetpackControl.TOGGLE) {
+            if (ticks != null) stopJetpack(player);
+            else if (!player.onGround()) JETPACK_TICKS.put(id, 0);
+        }
+    }
+
+    // levels up to 3 are unchanged; above that the horizontal speed ramps down to (1 - reduction) at level 5
+    private static float jetpackSpeedFactor(int speedLevel) {
+        float t = Math.max(0f, Math.min(1f, (speedLevel - 3) / 2f));
+        return 1f - JETPACK_MAX_SPEED_REDUCTION * t;
+    }
+
+    /**
+     * Only runs while engaged: space starts it, then it hovers until it is stopped (see JETPACK_TICKS).
+     * Returns true while the jetpack is flying the player this tick.
+     */
+    private static boolean applyJetpack(Player player, ItemStack packStack, UpgradeEffects effects,
+                                        OmniPackInventory upgInv) {
+        UUID id = player.getUUID();
+        if (!effects.hasJetpack1 && !effects.hasJetpack2) {
+            clearJetpack(id);
+            return false;
+        }
 
         boolean jumping = CPacketKeyState.isJumping(player);
         boolean sneaking = CPacketKeyState.isSneaking(player);
         boolean inAir = !player.onGround();
 
-        if (!inAir && !jumping) return;
+        // after a stop the lock ends as soon as space is released
+        if (!jumping) JETPACK_LOCK.remove(id);
+
+        Integer engagedTicks = JETPACK_TICKS.get(id);
+        if (engagedTicks == null) {
+            // not engaged: pressing space starts it
+            if (!jumping || JETPACK_LOCK.contains(id)) return false;
+            JETPACK_TICKS.put(id, 0);
+        } else {
+            int ticks = engagedTicks + 1;
+            // touching the ground ends it (skipped for the first ticks so lifting off the ground works)
+            if (!inAir && !jumping && ticks > JETPACK_GROUND_GRACE) {
+                JETPACK_TICKS.remove(id);
+                return false;
+            }
+            JETPACK_TICKS.put(id, ticks);
+        }
+
+        // Jetpack II settings live on the module item, Jetpack I is fixed at 3/3
+        ItemStack jetpackModule = effects.hasJetpack2 ? JetpackConfigHelper.findModule(upgInv) : ItemStack.EMPTY;
+        int speedLevel = JetpackConfigHelper.getSpeed(jetpackModule);
+        int thrustLevel = JetpackConfigHelper.getThrust(jetpackModule);
+
+        if (!inAir && !jumping) return false;
 
         PhoenixConfigs.UpgradeConfigs cfg = PhoenixConfigs.INSTANCE.ModuleValues;
-        long baseCost = effects.hasJetpack2 ? cfg.jetpackModule2EUCost : cfg.jetpackModule1EUCost;
-        double thrustY = effects.hasJetpack2 ? 0.35 : 0.20;
-        double capY = effects.hasJetpack2 ? 1.00 : 0.50;
-        float speedH = effects.hasJetpack2 ? 0.35f : 0.14f;
-
-        if (effects.hasJetpack2) {
-            ItemStack module = JetpackConfigHelper.findModule(upgInv);
-            int speedSetting = JetpackConfigHelper.getSpeed(module);
-            int thrustSetting = JetpackConfigHelper.getThrust(module);
-            thrustY *= thrustSetting / 3.0;
-            capY *= thrustSetting / 3.0;
-            speedH *= speedSetting / 3.0f;
-            baseCost = JetpackConfigHelper.ascendCost(cfg.jetpackModule2EUCost, speedSetting, thrustSetting);
-        }
+        int cfgCost = effects.hasJetpack2 ? cfg.jetpackModule2EUCost : cfg.jetpackModule1EUCost;
+        long baseCost = JetpackConfigHelper.ascendCost(cfgCost, speedLevel, thrustLevel);
+        double thrustY = (effects.hasJetpack2 ? 0.35 : 0.20) * (thrustLevel / 3.0);
+        double capY = (effects.hasJetpack2 ? 1.00 : 0.50) * (thrustLevel / 3.0);
+        float speedH = (effects.hasJetpack2 ? 0.35f : 0.14f) * (speedLevel / 3.0f) * jetpackSpeedFactor(speedLevel);
 
         long storedEU = getStoredEU(packStack);
 
@@ -338,19 +425,17 @@ public class OmniPackTickHandler {
         double newY;
 
         if (jumping && !sneaking) {
-
-            if (storedEU < baseCost) return;
+            if (storedEU < baseCost) return false;
             double accel = thrustY * (vel.y < 0.3 ? 2.5 : 1.0);
             newY = Math.min(vel.y + accel, capY);
             setStoredEU(packStack, storedEU - baseCost, effects.totalEnergyStorage);
         } else if (sneaking && !jumping) {
-
-            newY = Math.max(vel.y - 0.08, -0.3);
+            double accel = thrustY * (vel.y > -0.3 ? 2.5 : 1.0);
+            newY = Math.max(vel.y - accel, -capY);
         } else {
-
-            long hoverCost = Math.max(1, baseCost / 4);
-            if (storedEU < hoverCost) return;
-            newY = 0;
+            long hoverCost = JetpackConfigHelper.hoverCost(cfgCost, speedLevel, thrustLevel);
+            if (storedEU < hoverCost) return false;
+            newY = vel.y > 0 || Math.abs(vel.y) < 0.01 ? 0.0 : vel.y * 0.5;
             setStoredEU(packStack, storedEU - hoverCost, effects.totalEnergyStorage);
         }
 
@@ -371,6 +456,37 @@ public class OmniPackTickHandler {
             PacketDistributor.sendToPlayer(sp,
                     new SPacketJetpackThrust(player.getDeltaMovement().x, newY, player.getDeltaMovement().z));
         }
+        return true;
+    }
+
+    /** While the jetpack flies the player gravity is off, so hovering does not need a downward correction. */
+    private static void setJetpackFlight(Player player, boolean active) {
+        var data = player.getPersistentData();
+        boolean marked = data.getBoolean(TAG_JETPACK_FLIGHT);
+        if (active) {
+            if (!player.isNoGravity()) {
+                player.setNoGravity(true);
+                data.putBoolean(TAG_JETPACK_FLIGHT, true);
+            }
+        } else if (marked) {
+            player.setNoGravity(false);
+            data.remove(TAG_JETPACK_FLIGHT);
+        }
+    }
+
+    /** Mining in the air with the jetpack is not slowed, the way it is for a player that is falling. */
+    @SubscribeEvent
+    public static void onBreakSpeed(PlayerEvent.BreakSpeed event) {
+        Player player = event.getEntity();
+        if (player.onGround() || !player.isNoGravity()) return;
+
+        ItemStack worn = WornPackHelper.find(player);
+        OmniPackTier tier = getTier(worn);
+        if (tier == null) return;
+
+        UpgradeEffects effects = new UpgradeEffects(tier,
+                OmniPackInventory.fromUpgradeItem(worn, tier.defaultMaxUpgrades));
+        if (effects.hasJetpack1 || effects.hasJetpack2) event.setNewSpeed(event.getNewSpeed() * 5.0f);
     }
 
     public static long getStoredEU(ItemStack stack) {

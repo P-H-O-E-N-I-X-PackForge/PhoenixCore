@@ -22,13 +22,23 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.phoenix.core.configs.PhoenixConfigs;
 import net.phoenix.core.integration.gregpacks.common.OmniPackTickHandler;
 import net.phoenix.core.integration.gregpacks.common.block.OmniPackBlockEntity;
+import net.phoenix.core.integration.gregpacks.common.energy.OmniPackCharger;
 import net.phoenix.core.integration.gregpacks.common.fluid.FluidNBTHelper;
 import net.phoenix.core.integration.gregpacks.common.item.OmniPackTier;
+import net.phoenix.core.integration.gregpacks.common.item.UpgradeCategory;
 import net.phoenix.core.integration.gregpacks.common.item.UpgradeItem;
+import net.phoenix.core.integration.gregpacks.common.item.UpgradeType;
+import net.phoenix.core.integration.gregpacks.common.toolbelt.ToolbeltHelper;
 import net.phoenix.core.integration.gregpacks.common.upgrade.UpgradeEffects;
+import net.phoenix.core.integration.gregpacks.common.util.CraftingToolHelper;
+import net.phoenix.core.integration.gregpacks.common.util.DisabledModules;
+import net.phoenix.core.integration.gregpacks.common.util.FeedingConfigHelper;
 import net.phoenix.core.integration.gregpacks.common.util.JetpackConfigHelper;
 import net.phoenix.core.integration.gregpacks.common.util.MagnetConfigHelper;
 import net.phoenix.core.integration.gregpacks.common.util.PackSettings;
+import net.phoenix.core.integration.gregpacks.common.util.ToolbeltConfigHelper;
+import net.phoenix.core.integration.gregpacks.common.util.VoidConfigHelper;
+import net.phoenix.core.util.StackNbt;
 
 import lombok.Setter;
 
@@ -57,7 +67,22 @@ public class OmniPackMenu extends AbstractContainerMenu {
     @Setter
     private String syncedFluidKey = "";
 
-    private final boolean craftingInstalled;
+    private final ContainerData chargeData = new SimpleContainerData(2);
+    // 0 = void filter slots, 1 = void pattern rule lines (both come from the server's config)
+    private final ContainerData voidData = new SimpleContainerData(2);
+    // 0 = magnet II pattern rule lines
+    private final ContainerData magnetData = new SimpleContainerData(1);
+    // 0 = the crafting module's "Replace Items" option (1 = on)
+    private final ContainerData craftData = new SimpleContainerData(1);
+    public static final int BUTTON_TOGGLE_REPLACE = 100;
+    private static final String TAG_REPLACE_ITEMS = "CraftingReplaceItems";
+    private boolean replaceItems = false;
+    private final OmniPackInventory chargingInventory;
+    private final int chargingSlots;
+    private int chargingSlotStart = -1;
+    private final OmniPackInventory toolbeltInventory;
+    private int toolbeltSlotStart = -1;
+
     private final OmniPackCraftingContainer craftingContainer;
     private final ResultContainer craftingResult = new ResultContainer();
     private int craftingGridStart = -1;
@@ -65,43 +90,61 @@ public class OmniPackMenu extends AbstractContainerMenu {
 
     public OmniPackMenu(int containerId, Inventory playerInventory,
                         OmniPackInventory packInventory, OmniPackInventory upgradeInventory,
+                        OmniPackInventory chargingInventory, OmniPackInventory toolbeltInventory,
                         OmniPackTier tier) {
-        this(containerId, playerInventory, packInventory, upgradeInventory, tier,
-                new UpgradeEffects(tier, upgradeInventory).hasCrafting);
+        this(containerId, playerInventory, packInventory, upgradeInventory, chargingInventory, toolbeltInventory, tier,
+                new UpgradeEffects(tier, upgradeInventory).hasCrafting, UpgradeEffects.chargingSlotsFor(tier));
     }
 
     private OmniPackMenu(int containerId, Inventory playerInventory,
                          OmniPackInventory packInventory, OmniPackInventory upgradeInventory,
-                         OmniPackTier tier, boolean craftingInstalled) {
+                         OmniPackInventory chargingInventory, OmniPackInventory toolbeltInventory,
+                         OmniPackTier tier, boolean craftingInstalled, int chargingSlotCount) {
         super(GregPacksMenus.OMNIPACK_MENU.get(), containerId);
         this.tier = tier;
         this.upgradeInventory = upgradeInventory;
         this.maxUpgrades = upgradeInventory.getContainerSize();
         this.packSlots = packInventory.getContainerSize();
         this.packInventory = packInventory;
-        this.craftingInstalled = craftingInstalled;
+        this.chargingInventory = chargingInventory;
+        this.toolbeltInventory = toolbeltInventory;
+        this.chargingSlots = Math.max(0, Math.min(chargingSlotCount, OmniPackCharger.MAX_SLOTS));
         this.craftingContainer = new OmniPackCraftingContainer(ItemStack.EMPTY);
 
         addPackSlots();
         addUpgradeSlots();
         addPlayerSlots(playerInventory);
-        if (craftingInstalled) addCraftingSlots(playerInventory.player);
+        addCraftingSlots(playerInventory.player);
+        addChargingSlots();
         addDataSlots(fluidData);
         addDataSlots(energyData);
         addDataSlots(jetpackData);
         addDataSlots(settingsData);
+        addDataSlots(chargeData);
+        addDataSlots(voidData);
+        addDataSlots(magnetData);
+        addDataSlots(craftData);
         upgradeInventory.addListener(c -> {
             if (serverPlayer != null) slotsChanged(upgradeInventory);
         });
+        // Every change is written to the pack right away, not only when the screen closes. A screen that is
+        // closed some other way (leaving the world, a crash) would otherwise lose what was put in it.
+        packInventory.addListener(c -> saveAllToStack());
+        chargingInventory.addListener(c -> saveAllToStack());
+        toolbeltInventory.addListener(c -> saveAllToStack());
         syncFluidData();
     }
 
+    /** The client side: reads what OpenPackHelper and the pack block wrote, in the same order. */
     public OmniPackMenu(int containerId, Inventory playerInventory, FriendlyByteBuf buf) {
         this(containerId, playerInventory,
                 new OmniPackInventory(buf.readShort()),
                 new OmniPackInventory(buf.readByte()),
+                new OmniPackInventory(OmniPackCharger.MAX_SLOTS),
+                new OmniPackInventory(ToolbeltHelper.SLOTS),
                 OmniPackTier.values()[buf.readByte()],
-                buf.readBoolean());
+                buf.readBoolean(),
+                buf.readByte());
 
         this.packSlotIndex = buf.readInt();
     }
@@ -135,7 +178,10 @@ public class OmniPackMenu extends AbstractContainerMenu {
 
             @Override
             public void onTake(Player p, ItemStack stack) {
+                CraftingToolHelper.Tool[] tools = replaceItems && p instanceof ServerPlayer ?
+                        CraftingToolHelper.snapshot(craftingContainer) : null;
                 super.onTake(p, stack);
+                if (tools != null) CraftingToolHelper.replaceDestroyed(craftingContainer, tools, packInventory);
                 craftingContainer.save();
                 updateCraftingResult();
             }
@@ -147,7 +193,7 @@ public class OmniPackMenu extends AbstractContainerMenu {
     }
 
     private void updateCraftingResult() {
-        if (!craftingInstalled || serverPlayer == null || craftingResultIndex < 0) return;
+        if (!hasCrafting() || serverPlayer == null || craftingResultIndex < 0) return;
         net.minecraft.world.level.Level level = serverPlayer.level();
         net.minecraft.world.item.crafting.CraftingInput input = craftingContainer.asCraftInput();
         ItemStack result = ItemStack.EMPTY;
@@ -169,7 +215,7 @@ public class OmniPackMenu extends AbstractContainerMenu {
     }
 
     public boolean hasCrafting() {
-        return craftingInstalled;
+        return hasEnabledOf(UpgradeCategory.CRAFTING);
     }
 
     public int getCraftingGridStart() {
@@ -185,7 +231,7 @@ public class OmniPackMenu extends AbstractContainerMenu {
     }
 
     public OmniPackCraftingContainer getCraftingContainer() {
-        return craftingInstalled ? craftingContainer : null;
+        return hasCrafting() ? craftingContainer : null;
     }
 
     public int getJetpackSpeed() {
@@ -227,6 +273,211 @@ public class OmniPackMenu extends AbstractContainerMenu {
         jetpackData.set(1, JetpackConfigHelper.getThrust(module));
     }
 
+    private void addChargingSlots() {
+        chargingSlotStart = slots.size();
+        for (int i = 0; i < chargingSlots; i++) {
+            addSlot(new HideableSlot(chargingInventory, i, 0, 0) {
+
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return hasCharging() && !stack.is(PackTags.CURIOS_BACK) &&
+                            OmniPackCharger.isChargeable(stack) && super.mayPlace(stack);
+                }
+            });
+        }
+        addToolbeltSlots();
+    }
+
+    private void addToolbeltSlots() {
+        toolbeltSlotStart = slots.size();
+        for (int i = 0; i < ToolbeltHelper.SLOTS; i++) {
+            addSlot(new HideableSlot(toolbeltInventory, i, 0, 0) {
+
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return hasToolbelt() && ToolbeltHelper.isAllowed(stack) && super.mayPlace(stack);
+                }
+            });
+        }
+    }
+
+    private boolean hasEnabledOf(UpgradeCategory category) {
+        for (int i = 0; i < maxUpgrades; i++) {
+            ItemStack s = upgradeInventory.getItem(i);
+            if (!s.isEmpty() && s.getItem() instanceof UpgradeItem u && u.getUpgradeType().category() == category &&
+                    !DisabledModules.isDisabled(s)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True while an enabled charging module is installed. Reads the slots directly, so it works on the client. */
+    public boolean hasCharging() {
+        return hasEnabledOf(UpgradeCategory.CHARGING);
+    }
+
+    /** True while an enabled toolbelt module is installed. */
+    public boolean hasToolbelt() {
+        return hasEnabledOf(UpgradeCategory.TOOLBELT);
+    }
+
+    public boolean hasFeeding() {
+        return hasEnabledOf(UpgradeCategory.FEEDING);
+    }
+
+    public ItemStack getFeedingModule() {
+        return FeedingConfigHelper.findModule(upgradeInventory);
+    }
+
+    public ItemStack getToolbeltModule() {
+        return ToolbeltConfigHelper.findModule(upgradeInventory);
+    }
+
+    /** True while an enabled Void module is installed. */
+    public boolean hasVoid() {
+        return hasEnabledOf(UpgradeCategory.VOIDING);
+    }
+
+    /** True while an enabled Void Module II (inverse mode and pattern rules) is installed. */
+    public boolean hasVoid2() {
+        for (int i = 0; i < maxUpgrades; i++) {
+            ItemStack s = upgradeInventory.getItem(i);
+            if (!s.isEmpty() && s.getItem() instanceof UpgradeItem u && u.getUpgradeType() == UpgradeType.VOID_II &&
+                    !DisabledModules.isDisabled(s)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public ItemStack getVoidModule() {
+        return VoidConfigHelper.findModule(upgradeInventory);
+    }
+
+    /** Filter slot count, synced from the server (0 while no Void module is installed). */
+    public int getVoidSlots() {
+        return voidData.get(0);
+    }
+
+    /** Pattern rule line count, synced from the server (0 unless a Void Module II is installed). */
+    public int getVoidRules() {
+        return voidData.get(1);
+    }
+
+    /** Magnet II pattern rule line count, synced from the server (0 unless a Magnet Module II is installed). */
+    public int getMagnetRules() {
+        return magnetData.get(0);
+    }
+
+    // Items in charging slots the pack can no longer use go to the player's inventory (dropped if it is full).
+    private void ejectUnusableChargingItems() {
+        if (serverPlayer == null) return;
+        int usable = hasCharging() ? chargingSlots : 0;
+        boolean moved = false;
+        for (int i = usable; i < chargingInventory.getContainerSize(); i++) {
+            ItemStack s = chargingInventory.getItem(i);
+            if (s.isEmpty()) continue;
+            chargingInventory.setItem(i, ItemStack.EMPTY);
+            serverPlayer.getInventory().placeItemBackInInventory(s);
+            moved = true;
+        }
+        if (moved) saveChargingInventory();
+    }
+
+    // Removing or disabling the toolbelt module sends its items to the player (dropped if full, never voided)
+    private void ejectUnusableToolbeltItems() {
+        if (serverPlayer == null || hasToolbelt()) return;
+        boolean moved = false;
+        for (int i = 0; i < toolbeltInventory.getContainerSize(); i++) {
+            ItemStack s = toolbeltInventory.getItem(i);
+            if (s.isEmpty()) continue;
+            toolbeltInventory.setItem(i, ItemStack.EMPTY);
+            serverPlayer.getInventory().placeItemBackInInventory(s);
+            moved = true;
+        }
+        if (moved) saveToolbeltInventory();
+    }
+
+    private void saveToolbeltInventory() {
+        if (sourceBlockEntity != null) {
+            sourceBlockEntity.setChanged();
+            return;
+        }
+        ItemStack packStack = getActiveStack();
+        if (!packStack.isEmpty()) toolbeltInventory.saveToolbeltToItem(packStack);
+    }
+
+    private void saveChargingInventory() {
+        if (sourceBlockEntity != null) {
+            sourceBlockEntity.setChanged();
+            return;
+        }
+        ItemStack packStack = getActiveStack();
+        if (!packStack.isEmpty()) chargingInventory.saveChargingToItem(packStack);
+    }
+
+    private void syncChargeData() {
+        if (serverPlayer == null) return;
+        long rate = new UpgradeEffects(tier, upgradeInventory).chargeRatePerItem;
+        int rt = (int) Math.min(rate, Integer.MAX_VALUE);
+        chargeData.set(0, (rt >> 16) & 0xFFFF);
+        chargeData.set(1, rt & 0xFFFF);
+    }
+
+    private void syncVoidData() {
+        if (serverPlayer == null) return;
+        UpgradeEffects effects = new UpgradeEffects(tier, upgradeInventory);
+        voidData.set(0, effects.voidSlots);
+        voidData.set(1, effects.voidRules);
+        magnetData.set(0, hasMagnet2() ? MagnetConfigHelper.configuredRules() : 0);
+    }
+
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        if (id == BUTTON_TOGGLE_REPLACE && hasCrafting()) {
+            replaceItems = !replaceItems;
+            if (sourceStack != null && !sourceStack.isEmpty()) {
+                if (replaceItems) StackNbt.getOrCreateTag(sourceStack).putBoolean(TAG_REPLACE_ITEMS, true);
+                else if (StackNbt.hasTag(sourceStack)) StackNbt.removeTagKey(sourceStack, TAG_REPLACE_ITEMS);
+                player.getInventory().setChanged();
+            }
+            craftData.set(0, replaceItems ? 1 : 0);
+            return true;
+        }
+        return super.clickMenuButton(player, id);
+    }
+
+    /** True while the crafting module's Replace Items option is on (synced from the server). */
+    public boolean isReplaceItems() {
+        return craftData.get(0) != 0;
+    }
+
+    public OmniPackInventory getChargingInventory() {
+        return chargingInventory;
+    }
+
+    public int getChargingSlots() {
+        return chargingSlots;
+    }
+
+    public int getChargingSlotStart() {
+        return chargingSlotStart;
+    }
+
+    public OmniPackInventory getToolbeltInventory() {
+        return toolbeltInventory;
+    }
+
+    public int getToolbeltSlotStart() {
+        return toolbeltSlotStart;
+    }
+
+    /** The charge rate per item in EU/t, synced from the server. */
+    public long getSyncedChargeRate() {
+        return ((long) ((chargeData.get(0) << 16) | (chargeData.get(1) & 0xFFFF))) & 0xFFFFFFFFL;
+    }
+
     private void returnCraftingGrid(Player player) {
         for (int i = 0; i < 9; i++) {
             ItemStack s = craftingContainer.removeItemNoUpdate(i);
@@ -235,10 +486,27 @@ public class OmniPackMenu extends AbstractContainerMenu {
         craftingContainer.forceSave();
     }
 
+    /** Writes everything this screen holds onto the pack item (or tells the placed block it changed). */
+    private void saveAllToStack() {
+        if (serverPlayer == null) return;
+        if (sourceBlockEntity != null) {
+            sourceBlockEntity.setChanged();
+            return;
+        }
+        ItemStack pack = getActiveStack();
+        if (pack == null || pack.isEmpty()) return;
+        packInventory.saveToItem(pack);
+        upgradeInventory.saveUpgradesToItem(pack);
+        chargingInventory.saveChargingToItem(pack);
+        toolbeltInventory.saveToolbeltToItem(pack);
+        serverPlayer.getInventory().setChanged();
+    }
+
     @Override
     public void removed(Player player) {
+        if (!player.level().isClientSide) saveAllToStack();
         super.removed(player);
-        if (craftingInstalled && !player.level().isClientSide) {
+        if (!player.level().isClientSide) {
             if (sourceBlockEntity != null) returnCraftingGrid(player);
             else craftingContainer.forceSave();
         }
@@ -268,7 +536,8 @@ public class OmniPackMenu extends AbstractContainerMenu {
 
                 @Override
                 public boolean mayPlace(ItemStack stack) {
-                    return stack.getItem() instanceof UpgradeItem && !conflictsWithInstalled(stack, slotIdx);
+                    return stack.getItem() instanceof UpgradeItem && !DisabledModules.isDisabled(stack) &&
+                            !conflictsWithInstalled(stack, slotIdx);
                 }
 
                 @Override
@@ -325,6 +594,10 @@ public class OmniPackMenu extends AbstractContainerMenu {
         return false;
     }
 
+    private void notifyModuleDisabled(Player player) {
+        player.displayClientMessage(Component.translatable("message.gregpacks.module_disabled"), true);
+    }
+
     private void notifyModuleLimit(Player player) {
         player.displayClientMessage(Component.translatable("message.gregpacks.module_limit"), true);
     }
@@ -337,6 +610,8 @@ public class OmniPackMenu extends AbstractContainerMenu {
         if (container != upgradeInventory) return;
 
         clampStorageToUpgrades();
+        ejectUnusableChargingItems();
+        ejectUnusableToolbeltItems();
 
         ItemStack liveStack = sourceStack != null ? sourceStack :
                 (packSlotIndex >= 0 ? serverPlayer.getInventory().getItem(packSlotIndex) : ItemStack.EMPTY);
@@ -345,9 +620,11 @@ public class OmniPackMenu extends AbstractContainerMenu {
             serverPlayer.getInventory().setChanged();
         }
 
-        boolean craftChanged = new UpgradeEffects(tier, upgradeInventory).hasCrafting != craftingInstalled;
+        // taking the crafting module out hands back what was in its grid
+        if (!hasCrafting() && !craftingContainer.isEmpty()) returnCraftingGrid(serverPlayer);
+
         int newSlotCount = computeCurrentSlotCount();
-        if (newSlotCount == packSlots && !craftChanged) return;
+        if (newSlotCount == packSlots) return;
 
         int slot = packSlotIndex;
         if (slot < 0) return;
@@ -356,9 +633,10 @@ public class OmniPackMenu extends AbstractContainerMenu {
                 (packSlotIndex >= 0 ? serverPlayer.getInventory().getItem(packSlotIndex) : ItemStack.EMPTY);
         if (packStack.isEmpty()) return;
 
-        if (craftChanged && craftingInstalled) returnCraftingGrid(serverPlayer);
         packInventory.saveToItem(packStack);
         upgradeInventory.saveUpgradesToItem(packStack);
+        chargingInventory.saveChargingToItem(packStack);
+        toolbeltInventory.saveToolbeltToItem(packStack);
         serverPlayer.getInventory().setChanged();
 
         serverPlayer.getServer().execute(() -> OpenPackHelper.open(serverPlayer, packStack, tier, packSlotIndex));
@@ -436,7 +714,19 @@ public class OmniPackMenu extends AbstractContainerMenu {
             } else if (clickType == ClickType.SWAP && ((button >= 0 && button < 9) || button == 40)) {
                 incoming = player.getInventory().getItem(button);
             }
-            if (conflictsWithInstalled(incoming, slotId - packSlots)) notifyModuleLimit(player);
+            if (DisabledModules.isDisabled(incoming)) notifyModuleDisabled(player);
+            else if (conflictsWithInstalled(incoming, slotId - packSlots)) notifyModuleLimit(player);
+        }
+
+        if (!player.level().isClientSide && toolbeltSlotStart >= 0 && hasToolbelt() &&
+                slotId >= toolbeltSlotStart && slotId < toolbeltSlotStart + ToolbeltHelper.SLOTS) {
+            ItemStack incoming = ItemStack.EMPTY;
+            if (clickType == ClickType.PICKUP) {
+                incoming = getCarried();
+            } else if (clickType == ClickType.SWAP && ((button >= 0 && button < 9) || button == 40)) {
+                incoming = player.getInventory().getItem(button);
+            }
+            if (!incoming.isEmpty() && !ToolbeltHelper.isAllowed(incoming)) ToolbeltHelper.notifyBlocked(player);
         }
 
         super.clicked(slotId, button, clickType, player);
@@ -480,25 +770,35 @@ public class OmniPackMenu extends AbstractContainerMenu {
                 slot.onQuickCraft(slotStack, result);
             } else if (isGrid) {
                 if (!moveItemStackTo(slotStack, upgradeEnd, playerEnd, false)) return ItemStack.EMPTY;
-            } else if (index < upgradeStart) {
-                if (!moveItemStackTo(slotStack, upgradeEnd, playerEnd, true))
-                    return ItemStack.EMPTY;
-            } else if (index < upgradeEnd) {
-                if (!moveItemStackTo(slotStack, upgradeEnd, playerEnd, true))
-                    return ItemStack.EMPTY;
-            } else {
-                if (slotStack.getItem() instanceof UpgradeItem) {
-                    if (!moveItemStackTo(slotStack, upgradeStart, upgradeEnd, false)) {
-                        if (!player.level().isClientSide && conflictsWithInstalled(slotStack, -1)) {
-                            notifyModuleLimit(player);
+            } else if (chargingSlotStart >= 0 && index >= chargingSlotStart &&
+                    index < chargingSlotStart + chargingSlots) {
+                        if (!moveItemStackTo(slotStack, upgradeEnd, playerEnd, true)) return ItemStack.EMPTY;
+                    } else
+                if (toolbeltSlotStart >= 0 && index >= toolbeltSlotStart &&
+                        index < toolbeltSlotStart + ToolbeltHelper.SLOTS) {
+                            if (!moveItemStackTo(slotStack, upgradeEnd, playerEnd, true))
+                                return ItemStack.EMPTY;
+                        } else
+                    if (index < upgradeStart) {
+                        if (!moveItemStackTo(slotStack, upgradeEnd, playerEnd, true))
+                            return ItemStack.EMPTY;
+                    } else if (index < upgradeEnd) {
+                        if (!moveItemStackTo(slotStack, upgradeEnd, playerEnd, true))
+                            return ItemStack.EMPTY;
+                    } else {
+                        if (slotStack.getItem() instanceof UpgradeItem) {
+                            if (!moveItemStackTo(slotStack, upgradeStart, upgradeEnd, false)) {
+                                if (!player.level().isClientSide) {
+                                    if (DisabledModules.isDisabled(slotStack)) notifyModuleDisabled(player);
+                                    else if (conflictsWithInstalled(slotStack, -1)) notifyModuleLimit(player);
+                                }
+                                return ItemStack.EMPTY;
+                            }
+                        } else {
+                            if (!moveItemStackTo(slotStack, 0, upgradeStart, false))
+                                return ItemStack.EMPTY;
                         }
-                        return ItemStack.EMPTY;
                     }
-                } else {
-                    if (!moveItemStackTo(slotStack, 0, upgradeStart, false))
-                        return ItemStack.EMPTY;
-                }
-            }
 
             if (slotStack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY);
             else slot.setChanged();
@@ -626,11 +926,16 @@ public class OmniPackMenu extends AbstractContainerMenu {
         syncEnergyData();
         syncJetpackData();
         syncSettingsData();
+        if (serverPlayer != null) craftData.set(0, replaceItems ? 1 : 0);
+        syncChargeData();
+        syncVoidData();
         super.broadcastChanges();
     }
 
     public void setServerPlayer(ServerPlayer player) {
         this.serverPlayer = player;
+        // a grid with items but no crafting module (the module was taken out some other way) is handed back
+        if (!hasCrafting() && !craftingContainer.isEmpty()) returnCraftingGrid(player);
         updateCraftingResult();
     }
 
@@ -638,10 +943,10 @@ public class OmniPackMenu extends AbstractContainerMenu {
 
     public void setSourceStack(ItemStack stack) {
         this.sourceStack = stack;
-        if (craftingInstalled) {
-            craftingContainer.rebind(stack);
-            updateCraftingResult();
-        }
+        this.replaceItems = stack != null && StackNbt.hasTag(stack) &&
+                StackNbt.getTag(stack).getBoolean(TAG_REPLACE_ITEMS);
+        craftingContainer.rebind(stack);
+        updateCraftingResult();
     }
 
     public ItemStack getSourceStack() {

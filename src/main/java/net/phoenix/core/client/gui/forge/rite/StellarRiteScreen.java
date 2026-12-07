@@ -5,6 +5,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.phoenix.core.client.gui.forge.RiteUi;
 import net.phoenix.core.rebirth.Capstone;
 import net.phoenix.core.rebirth.rite.S2CRitePacket;
 import net.phoenix.core.rebirth.rite.StellarRite;
@@ -159,7 +160,7 @@ public class StellarRiteScreen extends RiteScreen {
             String nm = StellarRite.STAGE_NAMES[s];
             g.drawString(font, nm, tx0 - font.width(nm) / 2, my0 + 12, argb(0xFFE08A, 0.8f), false);
         }
-        border(g, gx, my0, gw, 6, argb(0xFFB347, 0.6f));
+        RiteUi.cutBorder(g, gx, my0, gw, 6, 2, argb(0xFFB347, 0.7f));
 
         int hy = my0 + 38;
         g.drawString(font, "CORE HEAT", gx, hy - 11, argb(0xB8A890, 0.9f), false);
@@ -171,7 +172,7 @@ public class StellarRiteScreen extends RiteScreen {
                 0x55_FFFFFF);
         g.fill(gx + (int) (heat() * cell), hy - 3, gx + (int) ((heat() + 1) * cell), hy + 11,
                 heat() >= lo(s) && heat() <= hi(s) ? argb(0x7CF0B0, 0.9f) : argb(0xFF8A5A, 0.9f));
-        border(g, gx, hy, gw, 8, argb(0xFFB347, 0.6f));
+        RiteUi.cutBorder(g, gx, hy, gw, 8, 2, argb(0xFFB347, 0.7f));
 
         if (bound || seconds <= introSeconds()) return;
         int bw = 92;
@@ -183,8 +184,7 @@ public class StellarRiteScreen extends RiteScreen {
             final int choice = i;
             int px = bx + i * (bw + gap);
             boolean over = mx >= px && mx < px + bw && my >= by && my < by + 34;
-            g.fill(px, by, px + bw, by + 34, over ? 0xFF_2A1A0E : 0xFF_120A06);
-            border(g, px, by, bw, 34, argb(ACTION_COLOR[i], over ? 1f : 0.65f));
+            RiteUi.tile(g, px, by, bw, 34, ACTION_COLOR[i], over, 1f);
             g.drawCenteredString(font, ACTIONS[i], px + bw / 2, by + 6, argb(ACTION_COLOR[i], 1f));
             g.drawCenteredString(font, EFFECTS[i], px + bw / 2, by + 20, argb(0xE8D8C0, 0.85f));
             hits.add(new Hit(px, by, bw, 34, () -> send(StellarRite.ACT, choice)));

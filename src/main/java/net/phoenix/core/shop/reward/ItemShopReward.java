@@ -1,11 +1,14 @@
 package net.phoenix.core.shop.reward;
 
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.phoenix.core.shop.RewardSpec;
-import net.phoenix.core.util.StackNbt;
+import net.phoenix.core.shop.ShopJson;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.DynamicOps;
 
 public class ItemShopReward implements ShopReward {
 
@@ -36,14 +39,14 @@ public class ItemShopReward implements ShopReward {
     }
 
     @Override
-    public CompoundTag save() {
-        CompoundTag tag = new CompoundTag();
-        tag.put("stack", StackNbt.saveStack(stack));
-        return tag;
+    public JsonObject save(DynamicOps<JsonElement> ops) {
+        JsonObject json = new JsonObject();
+        json.add("stack", ShopJson.writeStack(stack, ops));
+        return json;
     }
 
-    public static ItemShopReward load(CompoundTag tag) {
-        return new ItemShopReward(StackNbt.loadStack(tag.getCompound("stack")));
+    public static ItemShopReward load(JsonObject json, DynamicOps<JsonElement> ops) {
+        return new ItemShopReward(ShopJson.readStack(json.get("stack"), ops));
     }
 
     @Override

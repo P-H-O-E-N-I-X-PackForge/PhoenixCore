@@ -1,5 +1,9 @@
 package net.phoenix.core.integration.gregpacks.common.item;
 
+/**
+ * The family an upgrade belongs to. Only one upgrade per exclusive category can be installed at a time,
+ * so Magnet I and Magnet II cannot both be in a pack.
+ */
 public enum UpgradeCategory {
 
     ITEM_CAPACITY,
@@ -10,6 +14,9 @@ public enum UpgradeCategory {
     FEEDING,
     MAINTENANCE,
     CRAFTING,
+    CHARGING,
+    VOIDING,
+    TOOLBELT,
     PROCESSING(false);
 
     private final boolean exclusive;

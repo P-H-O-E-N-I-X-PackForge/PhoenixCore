@@ -13,6 +13,8 @@ import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.phoenix.core.client.gui.forge.RiteShaders;
+import net.phoenix.core.client.gui.forge.RiteUi;
 import net.phoenix.core.common.machine.multiblock.electric.honey.C2SHoneyLatticePacket;
 import net.phoenix.core.common.machine.multiblock.electric.honey.HoneyLattice;
 import net.phoenix.core.common.machine.multiblock.electric.honey.S2CHoneyLatticePacket;
@@ -200,6 +202,7 @@ public class HoneyLatticeScreen extends Screen {
 
         float intro = Mth.clamp((seconds - INTRO_SECONDS) / 0.9f, 0f, 1f);
         g.fillGradient(0, 0, width, height, 0xFF0A0603, 0xFF1D1006);
+        RiteShaders.draw(g, width, height, seconds, RiteShaders.EMBERS, AMBER, GOLD, 0.45f);
         timed("background", () -> drawBackground(g));
 
         float cx = width / 2f;
@@ -367,15 +370,14 @@ public class HoneyLatticeScreen extends Screen {
             int sx = leftEdge ? x + i : x + w - i - strip;
             g.fill(sx, 0, sx + strip, height, argb(0x080402, a));
         }
+        RiteUi.rail(g, leftEdge ? x + w - 6 : x + 6, 8, height - 8, !leftEdge, AMBER, ui);
     }
 
     private void button(GuiGraphics g, int x, int y, int w, int h, String label, int mx, int my, float ui,
                         Runnable action) {
         if (ui <= 0.02f) return;
         boolean over = ui >= 1f && mx >= x && mx < x + w && my >= y && my < y + h;
-        g.fill(x, y, x + w, y + h, over ? argb(AMBER, 0.3f * ui) : argb(0x120A04, 0.85f * ui));
-        g.renderOutline(x, y, w, h, argb(AMBER, 0.8f * ui));
-        g.drawCenteredString(font, label, x + w / 2, y + (h - 8) / 2, argb(TEXT, ui));
+        RiteUi.button(g, font, x, y, w, h, label, over, true, AMBER, ui);
         if (ui >= 1f) hits.add(new Hit(x, y, w, h, action));
     }
 

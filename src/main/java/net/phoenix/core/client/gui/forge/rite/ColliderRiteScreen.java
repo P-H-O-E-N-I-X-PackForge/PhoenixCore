@@ -4,6 +4,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.sounds.SoundEvents;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.phoenix.core.client.gui.forge.RiteUi;
 import net.phoenix.core.rebirth.Capstone;
 import net.phoenix.core.rebirth.rite.ColliderRite;
 import net.phoenix.core.rebirth.rite.S2CRitePacket;
@@ -109,8 +110,8 @@ public class ColliderRiteScreen extends RiteScreen {
         for (int i = 0; i < n * n; i++) {
             int x = gx + (i % n) * cell;
             int y = gy + (i / n) * cell;
-            g.fill(x + 1, y + 1, x + cell - 1, y + cell - 1, argb(0x0A0618, 0.85f));
-            g.renderOutline(x, y, cell, cell, argb(0x3A2A58, 0.8f));
+            RiteUi.cutFill(g, x + 1, y + 1, cell - 2, cell - 2, 3, argb(0x0A0618, 0.85f));
+            RiteUi.cutBorder(g, x + 1, y + 1, cell - 2, cell - 2, 3, argb(0x5A3A88, 0.75f));
         }
 
         Matrix4f pose = g.pose().last().pose();
@@ -157,7 +158,7 @@ public class ColliderRiteScreen extends RiteScreen {
             int x = gx + (i % n) * cell;
             int y = gy + (i / n) * cell;
             boolean over = mx >= x && mx < x + cell && my >= y && my < y + cell;
-            if (over) g.renderOutline(x + 1, y + 1, cell - 2, cell - 2, argb(0xFFFFFF, 0.8f));
+            if (over) RiteUi.cutBorder(g, x + 1, y + 1, cell - 2, cell - 2, 3, argb(0xFFFFFF, 0.85f));
             hits.add(new Hit(x, y, cell, cell, () -> send(ColliderRite.TURN, idx)));
         }
     }

@@ -40,7 +40,6 @@ public final class PftGtRecipes {
         PftEnderBagRecipes.init(provider);
         PftExpandedAeRecipes.init(provider);
         PftExtendedAeRecipes.init(provider);
-        PftFeatherRecipes.init(provider);
         PftFunctionalStorageRecipes.init(provider);
         PftHnnRecipes.init(provider);
         PftIntegratedDynamicsRecipes.init(provider);

@@ -15,7 +15,6 @@ import net.phoenix.core.integration.ars_nouveau.api.capability.ISourceProviderCa
 import net.phoenix.core.integration.ars_nouveau.api.machine.trait.NotifiableSourceContainer;
 import net.phoenixvine.wiki.ui.hud.Heroes;
 import net.phoenixvine.wiki.ui.hud.HudModel;
-import net.phoenixvine.wiki.ui.hud.HudTheme;
 import net.phoenixvine.wiki.ui.hud.MachineHud;
 import net.phoenixvine.wiki.util.TeamUtils;
 
@@ -266,7 +265,7 @@ public class SourceRelayMachine extends TieredMachine implements ISourceProvider
     private HudModel hudModel() {
         int capacity = container.getMaxSource();
         return HudModel.of(com.gregtechceu.gtceu.api.GTValues.VNF[tier] + " Source Relay")
-                .theme(HudTheme.DATA)
+                .theme(net.phoenixvine.wiki.ui.hud.HudTheme.DATA)
                 .formed(() -> true)
                 .hero(Heroes.arcGauge(() -> container.getSource() / (float) Math.max(1, capacity), 0xFFB070FF), 38)
                 .badge(() -> sender ? new HudModel.Badge("SENDING", HudModel.PURPLE) :

@@ -18,7 +18,8 @@ public final class JetpackConfigHelper {
     public static ItemStack findModule(Container upgrades) {
         for (int i = 0; i < upgrades.getContainerSize(); i++) {
             ItemStack s = upgrades.getItem(i);
-            if (!s.isEmpty() && s.getItem() instanceof UpgradeItem u && u.getUpgradeType() == UpgradeType.JETPACK_II) {
+            if (!s.isEmpty() && s.getItem() instanceof UpgradeItem u && !DisabledModules.isDisabled(s) &&
+                    u.getUpgradeType() == UpgradeType.JETPACK_II) {
                 return s;
             }
         }
@@ -48,7 +49,7 @@ public final class JetpackConfigHelper {
     }
 
     public static long ascendCost(int configCost, int speed, int thrust) {
-        return Math.max(1L, Math.round(configCost * (speed + thrust) / 6.0));
+        return Math.max(1L, (long) configCost * ((speed + thrust) / 2));
     }
 
     public static long hoverCost(int configCost, int speed, int thrust) {

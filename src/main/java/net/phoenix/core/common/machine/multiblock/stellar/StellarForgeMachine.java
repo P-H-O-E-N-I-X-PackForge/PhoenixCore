@@ -636,13 +636,10 @@ public class StellarForgeMachine extends MultiblockControllerMachine implements 
 
                 @Override
                 public void set(int which, int value) {
-                    {
-                        var out = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),
-                                getLevel().registryAccess());
+                    syncManager.callSyncedAction("stellar_control", out -> {
                         out.writeVarInt(which);
                         out.writeVarInt(value);
-                        syncManager.callSyncedAction("stellar_control", out);
-                    }
+                    });
                 }
 
                 @Override

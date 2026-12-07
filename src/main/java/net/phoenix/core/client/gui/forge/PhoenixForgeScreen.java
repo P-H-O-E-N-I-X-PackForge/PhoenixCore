@@ -93,6 +93,11 @@ public class PhoenixForgeScreen extends CineScreen {
     }
 
     @Override
+    protected int backdropStyle() {
+        return RiteShaders.EMBERS;
+    }
+
+    @Override
     protected float introSeconds() {
         return 7f;
     }
@@ -292,8 +297,9 @@ public class PhoenixForgeScreen extends CineScreen {
                 if (crowded) {
                     int tw = font.width(name);
                     tx = Mth.clamp(tx, tw / 2f + 6f, width - tw / 2f - 6f);
-                    g.fill((int) (tx - tw / 2f) - 3, (int) ty - 2, (int) (tx + tw / 2f) + 3, (int) ty + 10,
-                            argb(0x000000, 0.75f * ui));
+                    RiteUi.cutFill(g, (int) (tx - tw / 2f) - 4, (int) ty - 2, tw + 8, 12, 2,
+                            argb(0x0A0504, 0.85f * ui));
+                    RiteUi.cutBorder(g, (int) (tx - tw / 2f) - 4, (int) ty - 2, tw + 8, 12, 2, argb(color, 0.6f * ui));
                     g.renderOutline((int) (p[0] - size), (int) (p[1] - size), (int) (size * 2), (int) (size * 2),
                             argb(color, 0.8f * ui));
                 }
@@ -1232,9 +1238,9 @@ public class PhoenixForgeScreen extends CineScreen {
             int ry = y + r * ROW_H;
             if (lastMx >= 0 && lastMx < pw && lastMy >= ry - 1 && lastMy < ry + ROW_H - 1) {
                 listHover = i;
-                g.fill(x - 4, ry - 1, pw - 12, ry + ROW_H - 2, argb(cap.color, 0.14f * ui));
+                RiteUi.cutFill(g, x - 4, ry - 1, pw - 12 - (x - 4), ROW_H - 1, 2, argb(cap.color, 0.16f * ui));
             }
-            g.fill(x, ry + 2, x + 5, ry + 8, argb(bound ? cap.color : 0x554433, ui));
+            RiteUi.diamond(g, x + 2, ry + 5, 2, argb(bound ? cap.color : 0x554433, ui));
             String status = !bound ? "unbound" : live() ? "linked" : "bound";
             int sw = font.width(status);
             g.drawString(font, font.plainSubstrByWidth(cap.shortName, listW - sw - 12), x + 10, ry,
@@ -1245,15 +1251,16 @@ public class PhoenixForgeScreen extends CineScreen {
             int trackH = rows * ROW_H;
             int barH = Math.max(10, trackH * rows / Capstone.COUNT);
             int barY = y + (int) ((trackH - barH) * (leftScroll / leftMaxScroll));
-            g.fill(pw - 10, y, pw - 8, y + trackH, argb(0x332211, ui));
-            g.fill(pw - 10, barY, pw - 8, barY + barH, argb(0xCC9966, ui));
+            g.fill(pw - 10, y, pw - 9, y + trackH, argb(FIRE, 0.25f * ui));
+            RiteUi.cutFill(g, pw - 12, barY, 5, barH, 2, argb(GOLD, 0.85f * ui));
         }
         y = bottom + 4;
+        RiteUi.panel(g, x - 6, y - 4, pw - 24 - (x - 6) + 12, statsH + 2, FIRE, ui);
         String ring = state.closed() ? "closed" : state.attempts() == 0 ? "not tried" :
                 state.aligned() + " of " + Capstone.COUNT + " in place";
-        g.drawString(font, "Ring: " + ring, x, y, argb(state.closed() ? GOLD : TEXT, ui), false);
-        g.drawString(font, "Tries: " + state.attempts(), x, y + 12, argb(TEXT, ui), false);
-        g.drawString(font, "Rebirth: " + (state.reborn() ? "lit" : "unlit"), x, y + 24,
+        g.drawString(font, "Ring: " + ring, x + 2, y, argb(state.closed() ? GOLD : TEXT, ui), false);
+        g.drawString(font, "Tries: " + state.attempts(), x + 2, y + 12, argb(TEXT, ui), false);
+        g.drawString(font, "Rebirth: " + (state.reborn() ? "lit" : "unlit"), x + 2, y + 24,
                 argb(state.reborn() ? GOLD : TEXT, ui), false);
     }
 
@@ -1286,7 +1293,9 @@ public class PhoenixForgeScreen extends CineScreen {
             boolean set = i < order.size();
             int rx = x + (i / perCol) * (colW + 4);
             int ry = y + (i % perCol) * 11;
-            g.fill(rx, ry, rx + colW, ry + 10, argb(0x120805, 0.8f * ui));
+            int cellColor = set ? Capstone.values()[order.get(i)].color : 0x554433;
+            RiteUi.cutFill(g, rx, ry, colW, 10, 2, argb(mixCell(cellColor), 0.85f * ui));
+            RiteUi.cutBorder(g, rx, ry, colW, 10, 2, argb(cellColor, (set ? 0.7f : 0.3f) * ui));
             g.drawString(font,
                     font.plainSubstrByWidth((i + 1) + " " + (set ? Capstone.values()[order.get(i)].shortName : "-"),
                             colW - 4),
@@ -1311,8 +1320,10 @@ public class PhoenixForgeScreen extends CineScreen {
             float pulse = 0.7f + 0.3f * (float) Math.sin(seconds * 3f);
             int w = 160;
             int y = height - bar() - 34;
-            g.fill(c - w / 2, y, c + w / 2, y + 22, argb(FIRE, 0.25f * pulse * ui));
-            g.renderOutline(c - w / 2, y, w, 22, argb(GOLD, ui));
+            RiteUi.cutFill(g, c - w / 2, y, w, 22, 5, argb(FIRE, 0.3f * pulse * ui));
+            RiteUi.cutBorder(g, c - w / 2, y, w, 22, 5, argb(GOLD, ui));
+            RiteUi.diamond(g, c - w / 2 + 9, y + 11, 3, argb(GOLD, ui * pulse));
+            RiteUi.diamond(g, c + w / 2 - 10, y + 11, 3, argb(GOLD, ui * pulse));
             g.drawCenteredString(font, state.reborn() ? "WITNESS AGAIN" : "IGNITE THE FORGE", c, y + 7,
                     argb(WHITE_HOT, ui));
             if (ui > 0.6f) {
@@ -1321,6 +1332,11 @@ public class PhoenixForgeScreen extends CineScreen {
             }
         }
         button(g, width - panelW() + 12, height - bar() - 24, 56, 15, "Leave", mx, my, true, ui, this::onClose);
+    }
+
+    private static int mixCell(int color) {
+        int r = ((color >> 16) & 0xFF) / 8 + 6, gr = ((color >> 8) & 0xFF) / 8 + 4, b = (color & 0xFF) / 8 + 3;
+        return (r << 16) | (gr << 8) | b;
     }
 
     private int[] toArray() {

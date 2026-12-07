@@ -34,7 +34,8 @@ public class PhoenixFavoriteSets {
 
     private static final Logger LOGGER = LogManager.getLogger("PhoenixCore/EmiFavorites");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path FILE = FMLPaths.CONFIGDIR.get().resolve("phoenixcore/emi_favorites.json");
+    private static final Path FILE = FMLPaths.CONFIGDIR.get().resolve("phoenix_core/emi_favorites.json");
+    private static final Path OLD_FILE = FMLPaths.CONFIGDIR.get().resolve("phoenixcore/emi_favorites.json");
 
     private static String worldId = null;
     private static Scope scope = Scope.GLOBAL;
@@ -53,6 +54,14 @@ public class PhoenixFavoriteSets {
         activeByWorld.clear();
         pageOrder.clear();
 
+        if (!Files.exists(FILE) && Files.exists(OLD_FILE)) {
+            try {
+                Files.createDirectories(FILE.getParent());
+                Files.move(OLD_FILE, FILE);
+            } catch (java.io.IOException e) {
+                LOGGER.error("Failed to move EMI favorite pages to {}", FILE, e);
+            }
+        }
         if (Files.exists(FILE)) {
             try (FileReader reader = new FileReader(FILE.toFile())) {
                 JsonObject json = GSON.fromJson(reader, JsonObject.class);
