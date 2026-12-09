@@ -17,6 +17,9 @@ import net.phoenixvine.solaris.client.render.MapProjection;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @OnlyIn(Dist.CLIENT)
 final class SolarisVoidBridge implements MapLayer {
 
@@ -27,7 +30,8 @@ final class SolarisVoidBridge implements MapLayer {
 
     private static final int HALO = 3;
     private static final int[] HALO_ALPHA = { 0, 0x78, 0x4A, 0x26 };
-    private static final int RECOMPUTES_PER_FRAME = 40;
+    // the lists are rebuilt a few times a second rather than every frame, so each rebuild gets a bigger share
+    private static final int RECOMPUTES_PER_FRAME = 400;
 
     private record Cached(int[] pixels, boolean[] open, byte[] halo, int generation) {}
 
@@ -70,22 +74,82 @@ final class SolarisVoidBridge implements MapLayer {
         RenderSystem.defaultBlendFunc();
         double time = (System.currentTimeMillis() % 600000L) / 1800.0;
         if (CHUNKS.size() > 16384) CHUNKS.clear();
-        recomputesLeft = RECOMPUTES_PER_FRAME;
 
+        long now = System.currentTimeMillis();
+        Slot slot = SLOTS.computeIfAbsent(projection.getClass(), k -> new Slot());
+        if (slot.entries == null || !dimension.equals(slot.dimension) || minCx != slot.minCx || maxCx != slot.maxCx ||
+                minCz != slot.minCz || maxCz != slot.maxCz || now - slot.at > ENTRY_REFRESH_MS) {
+            rebuildEntries(slot, mc, dimension, minCx, maxCx, minCz, maxCz);
+            slot.at = now;
+        }
+        List<Entry> visible = slot.entries;
+
+        // every fill below is the same gui render type; managed mode batches them into one draw instead of one each
+        g.drawManaged(() -> {
+            for (Entry e : visible) {
+                if (!chunkVisible(projection, e.cx(), e.cz())) continue;
+                if (e.halo() != null) drawHalo(g, projection, e.halo(), e.cx(), e.cz());
+                if (e.open() != null) {
+                    drawChunk(g, projection, zoom, e.open(), e.cx(), e.cz());
+                    stars(g, projection, zoom, e.open(), e.cx(), e.cz(), time);
+                }
+            }
+        });
+        RenderSystem.disableBlend();
+    }
+
+    private record Entry(int cx, int cz, boolean[] open, byte[] halo) {}
+
+    // The chunk lookups and halo maths only change when chunk data does, so they run a few times a second over the
+    // visible range instead of every frame; each frame just draws the (usually few) chunks that have anything.
+    private static final long ENTRY_REFRESH_MS = 250L;
+
+    // minimap, fullscreen map and page screens each have their own projection type and range, so each gets a slot
+    private static final class Slot {
+
+        List<Entry> entries = null;
+        ResourceLocation dimension = null;
+        int minCx;
+        int maxCx;
+        int minCz;
+        int maxCz;
+        long at = 0L;
+    }
+
+    private static final java.util.Map<Class<?>, Slot> SLOTS = new java.util.HashMap<>();
+
+    private static void rebuildEntries(Slot slot, Minecraft mc, ResourceLocation dimension, int minCx, int maxCx,
+                                       int minCz, int maxCz) {
+        if (SolarisVoidMemory.sync(mc)) CHUNKS.clear();
+        recomputesLeft = RECOMPUTES_PER_FRAME;
+        List<Entry> list = new ArrayList<>();
         for (int cx = minCx; cx <= maxCx; cx++) {
             for (int cz = minCz; cz <= maxCz; cz++) {
                 int[] pixels = ChunkColorCache.get(new ChunkKey(dimension, cx, cz));
                 if (pixels == null) continue;
                 boolean[] open = openColumns(mc, pixels, cx, cz);
                 byte[] halo = haloOf(pixels, cx, cz);
-                if (halo != null) drawHalo(g, projection, halo, cx, cz);
-                if (open != null) {
-                    drawChunk(g, projection, zoom, open, cx, cz);
-                    stars(g, projection, zoom, open, cx, cz, time);
-                }
+                if (open != null || halo != null) list.add(new Entry(cx, cz, open, halo));
             }
         }
-        RenderSystem.disableBlend();
+        slot.entries = list;
+        slot.dimension = dimension;
+        slot.minCx = minCx;
+        slot.maxCx = maxCx;
+        slot.minCz = minCz;
+        slot.maxCz = maxCz;
+    }
+
+    // the minimap hands us the whole screen as its range but clips to its own shape, so most chunks are never visible;
+    // probe a 4x4 grid across the chunk instead of paying cache and halo lookups for every one
+    private static boolean chunkVisible(MapProjection projection, int cx, int cz) {
+        for (int i = 0; i <= 3; i++) {
+            double sx = projection.screenX(cx * 16 + i * 16 / 3.0);
+            for (int j = 0; j <= 3; j++) {
+                if (projection.contains(sx, projection.screenY(cz * 16 + j * 16 / 3.0))) return true;
+            }
+        }
+        return false;
     }
 
     private static boolean[] openColumns(Minecraft mc, int[] pixels, int cx, int cz) {
@@ -96,19 +160,29 @@ final class SolarisVoidBridge implements MapLayer {
         LevelChunk chunk = mc.level.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL,
                 false) instanceof LevelChunk lc ?
                         lc : null;
-        if (chunk == null) return null;
-        int floor = mc.level.getMinBuildHeight() + 1;
-        boolean[] open = new boolean[256];
-        boolean any = false;
-        for (int lz = 0; lz < 16; lz++) {
-            for (int lx = 0; lx < 16; lx++) {
-                if (pixels[lz * 16 + lx] == 0 && chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz) <= floor) {
-                    open[lz * 16 + lx] = true;
-                    any = true;
+        boolean[] result;
+        if (chunk == null) {
+            // not loaded: only trust what was confirmed while it was
+            result = SolarisVoidMemory.get(key);
+        } else {
+            int floor = mc.level.getMinBuildHeight() + 1;
+            boolean[] open = new boolean[256];
+            boolean any = false;
+            for (int lz = 0; lz < 16; lz++) {
+                for (int lx = 0; lx < 16; lx++) {
+                    if (pixels[lz * 16 + lx] == 0 && chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz) <= floor) {
+                        open[lz * 16 + lx] = true;
+                        any = true;
+                    }
                 }
             }
+            result = any ? open : null;
+            SolarisVoidMemory.put(key, result);
         }
-        boolean[] result = any ? open : null;
+        if (cached != null && java.util.Arrays.equals(cached.open(), result)) {
+            CHUNKS.put(key, new Cached(pixels, cached.open(), cached.halo(), cached.generation()));
+            return cached.open();
+        }
         CHUNKS.put(key, new Cached(pixels, result, null, ++generation));
         return result;
     }

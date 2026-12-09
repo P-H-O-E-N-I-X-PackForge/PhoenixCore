@@ -54,17 +54,19 @@ final class SolarisFamiliarityBridge implements MapLayer {
         int[] near = new int[9];
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        for (int cx = minCx; cx <= maxCx; cx++) {
-            for (int cz = minCz; cz <= maxCz; cz++) {
-                boolean any = false;
-                for (int i = 0; i < 9; i++) {
-                    near[i] = ClientFamiliarity.level(id, cx + i / 3 - 1, cz + i % 3 - 1);
-                    any |= near[i] > 0;
+        g.drawManaged(() -> {
+            for (int cx = minCx; cx <= maxCx; cx++) {
+                for (int cz = minCz; cz <= maxCz; cz++) {
+                    boolean any = false;
+                    for (int i = 0; i < 9; i++) {
+                        near[i] = ClientFamiliarity.level(id, cx + i / 3 - 1, cz + i % 3 - 1);
+                        any |= near[i] > 0;
+                    }
+                    if (!any) continue;
+                    drawChunk(g, projection, near, cx, cz, sub, pulse);
                 }
-                if (!any) continue;
-                drawChunk(g, projection, near, cx, cz, sub, pulse);
             }
-        }
+        });
         RenderSystem.disableBlend();
     }
 
