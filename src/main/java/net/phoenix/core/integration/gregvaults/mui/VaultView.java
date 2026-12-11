@@ -1,5 +1,6 @@
 package net.phoenix.core.integration.gregvaults.mui;
 
+import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -24,6 +25,7 @@ public final class VaultView {
     private VaultDisplayMode displayMode = VaultDisplayMode.SLOTS;
     private int scrollRow = 0;
     private int builtVersion = Integer.MIN_VALUE;
+    private final Map<NameKey, String> names = new HashMap<>();
 
     public VaultView(VaultAccess access) {
         this.access = access;
@@ -71,6 +73,7 @@ public final class VaultView {
     public void setSort(VaultSortMode mode, boolean reversed) {
         sortMode = mode;
         sortReversed = reversed;
+        scrollRow = 0;
         applySort();
         rebuild();
     }
@@ -100,7 +103,7 @@ public final class VaultView {
             List<Integer> matching = new ArrayList<>();
             for (int i = 0; i < storage.getSlots(); i++) {
                 ItemStack stack = storage.getStackInSlot(i);
-                if (!stack.isEmpty() && stack.getHoverName().getString().toLowerCase(Locale.ROOT).contains(needle)) {
+                if (!stack.isEmpty() && nameOf(stack).contains(needle)) {
                     matching.add(i);
                 }
             }
@@ -143,57 +146,57 @@ public final class VaultView {
     }
 
     private void applySort() {
+        Comparator<AggregatedStack> byName = byName();
+        Comparator<AggregatedStack> order = switch (sortMode) {
+            case NAME -> byName;
+            // the most first, going by everything of that item in the vault rather than one stack of it
+            case COUNT -> Comparator.comparingLong(AggregatedStack::totalCount).reversed().thenComparing(byName);
+        };
+        arrange(sortReversed ? order.reversed() : order);
+    }
+
+    private void organizeStorage() {
+        arrange(byName());
+    }
+
+    /** Name, then id, then components, so that items sharing a name always come out in the same order. */
+    private Comparator<AggregatedStack> byName() {
+        return Comparator
+                .comparing((AggregatedStack group) -> nameOf(group.displayStack))
+                .thenComparing(group -> registryName(group.displayStack))
+                .thenComparing(group -> group.displayStack.getComponentsPatch().toString());
+    }
+
+    /** Merges part stacks and lays everything out in this order from the first slot. */
+    private void arrange(Comparator<AggregatedStack> order) {
+        List<AggregatedStack> groups = aggregate(null);
+        groups.sort(order);
+
         int slots = storage.getSlots();
-        List<ItemStack> stacks = new ArrayList<>();
-        for (int i = 0; i < slots; i++) {
-            ItemStack s = storage.getStackInSlot(i);
-            if (!s.isEmpty()) stacks.add(s.copy());
+        List<ItemStack> laidOut = new ArrayList<>();
+        for (AggregatedStack group : groups) {
+            // the slot limit alone would pile up things that do not stack
+            int limit = Math.min(group.displayStack.getMaxStackSize(), storage.getSlotLimit(0));
+            for (long left = group.totalCount(); left > 0; left -= limit) {
+                laidOut.add(group.displayStack.copyWithCount((int) Math.min(left, limit)));
+                // something is stored in bigger stacks than it should be: leave the vault as it is
+                if (laidOut.size() > slots) return;
+            }
         }
 
-        Comparator<ItemStack> cmp = switch (sortMode) {
-            case NAME -> Comparator.comparing(s -> s.getHoverName().getString());
-            case COUNT -> Comparator.comparingInt((ItemStack s) -> s.getCount()).reversed();
-        };
-        if (sortReversed) cmp = cmp.reversed();
-        stacks.sort(cmp);
-
         for (int i = 0; i < slots; i++) {
-            ItemStack next = i < stacks.size() ? stacks.get(i) : ItemStack.EMPTY;
+            ItemStack next = i < laidOut.size() ? laidOut.get(i) : ItemStack.EMPTY;
             if (ItemStack.matches(storage.getStackInSlot(i), next)) continue;
             storage.setStackInSlot(i, next);
         }
     }
 
-    private void organizeStorage() {
-        int slots = storage.getSlots();
+    private record NameKey(Item item, DataComponentPatch components) {}
 
-        ItemStack[] arr = new ItemStack[slots];
-        for (int i = 0; i < slots; i++) arr[i] = storage.getStackInSlot(i).copy();
-
-        for (int i = 0; i < slots; i++) {
-            if (arr[i].isEmpty()) continue;
-            int limit = storage.getSlotLimit(i);
-            if (arr[i].getCount() >= limit) continue;
-            for (int j = i + 1; j < slots && arr[i].getCount() < limit; j++) {
-                if (arr[j].isEmpty() || !ItemStack.isSameItemSameComponents(arr[i], arr[j])) continue;
-                int canTake = Math.min(arr[j].getCount(), limit - arr[i].getCount());
-                arr[i].grow(canTake);
-                arr[j].shrink(canTake);
-                if (arr[j].isEmpty()) arr[j] = ItemStack.EMPTY;
-            }
-        }
-
-        List<ItemStack> stacks = new ArrayList<>();
-        for (ItemStack s : arr) {
-            if (!s.isEmpty()) stacks.add(s);
-        }
-        stacks.sort(Comparator.comparing(s -> s.getHoverName().getString()));
-
-        for (int i = 0; i < slots; i++) {
-            ItemStack next = i < stacks.size() ? stacks.get(i) : ItemStack.EMPTY;
-            if (ItemStack.matches(arr[i], next) && ItemStack.matches(storage.getStackInSlot(i), next)) continue;
-            storage.setStackInSlot(i, next);
-        }
+    /** Lower case display name, worked out once per kind of item as it is slow and asked for constantly. */
+    private String nameOf(ItemStack stack) {
+        return names.computeIfAbsent(new NameKey(stack.getItem(), stack.getComponentsPatch()),
+                key -> stack.getHoverName().getString().toLowerCase(Locale.ROOT));
     }
 
     public static String registryName(ItemStack stack) {

@@ -173,6 +173,8 @@ public final class FeedingConfigHelper {
             if (food.isEmpty()) continue;
             FoodProperties props = food.getItem().getFoodProperties(food, player);
             if (props == null) continue;
+            // chorus fruit teleports whoever eats it, which nobody wants to happen on its own
+            if (food.is(Items.CHORUS_FRUIT)) continue;
             if (safe && harmful(props)) continue;
             if (noWaste && props.nutrition() > missing) continue;
             if (hasRules && mode != MODE_ANY) {

@@ -131,7 +131,8 @@ public final class VaultMenu extends ModularContainerMenu {
                 ItemStack current = slot.getItem();
                 if (current.isEmpty()) break;
                 if (!ItemStack.isSameItemSameComponents(current, itemAtStart)) break;
-                if (capacityFor(result) < outputPerCraft) break;
+                // what has been crafted so far still needs its room
+                if (capacityFor(result) < collected.getCount() + outputPerCraft) break;
 
                 ItemStack crafted = current.copyWithCount(outputPerCraft);
                 if (!collected.isEmpty() && !ItemStack.isSameItemSameComponents(collected, crafted)) break;
@@ -147,7 +148,10 @@ public final class VaultMenu extends ModularContainerMenu {
             }
             if (!collected.isEmpty()) {
                 mergeInto(session.playerSlots, collected, true);
-                if (!collected.isEmpty()) session.insertIntoVault(collected);
+                if (!collected.isEmpty()) {
+                    ItemStack left = session.insertIntoVault(collected);
+                    if (!left.isEmpty()) player.drop(left, false);
+                }
             }
         } finally {
             session.setSkipRefill(false);

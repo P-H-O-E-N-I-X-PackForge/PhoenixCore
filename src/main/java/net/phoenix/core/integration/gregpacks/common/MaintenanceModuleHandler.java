@@ -60,16 +60,8 @@ public class MaintenanceModuleHandler {
 
         if (changed) packInv.saveToItem(packStack);
 
-        boolean anyToolFound = false;
-        for (int i = 0; i < 6; i++) {
-            if (((problems >> i) & 1) == 1) continue;
-            GTToolType required = getToolForProblem(i);
-            if (findToolInPack(packInv, required) != null) {
-                anyToolFound = true;
-                break;
-            }
-        }
-        if (!anyToolFound) return;
+        // a tool that broke while fixing is gone by now, so go by whether anything was fixed
+        if (!changed) return;
 
         event.setCanceled(true);
 

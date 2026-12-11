@@ -28,6 +28,7 @@ public enum UpgradeType {
     VOID_I(UpgradeCategory.VOIDING),
     VOID_II(UpgradeCategory.VOIDING),
     TOOLBELT(UpgradeCategory.TOOLBELT),
+    STONECUTTER(UpgradeCategory.STONECUTTER),
     PROCESSING(UpgradeCategory.PROCESSING);
 
     private final UpgradeCategory category;

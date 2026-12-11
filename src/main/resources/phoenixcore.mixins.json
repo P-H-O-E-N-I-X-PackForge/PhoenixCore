@@ -12,6 +12,7 @@
     "ae2.MixinCutterHook",
     "ars.DominionWandMixin",
     "emi.EmiApiMixin",
+    "gtceu.AutobuildHelperMixin",
     "minecraft.CorelibDummyGuardMixin",
     "minecraft.ItemStackTooltipMixin",
     "minecraft.RecipeCraftingHolderMixin",
@@ -19,6 +20,7 @@
   ],
   "client": [
     "ars.RelayTileMixin",
+    "emi.EmiRecipeFillerMixin",
     "emi.EmiRenderHelperMixin",
     "emi.EmiFavoritesMixin",
     "emi.EmiScreenManagerAccessor",

@@ -14,6 +14,7 @@ public class OmniPackInventory extends SimpleContainer {
     private static final String TAG_SLOT = "Slot";
     private static final String TAG_CHARGING = "ChargingItems";
     private static final String TAG_TOOLBELT = "ToolbeltItems";
+    private static final String TAG_STONECUTTER = "StonecutterItems";
 
     public OmniPackInventory(int slots) {
         super(slots);
@@ -84,6 +85,18 @@ public class OmniPackInventory extends SimpleContainer {
     public static OmniPackInventory fromToolbeltItem(ItemStack stack, int slots) {
         OmniPackInventory inv = new OmniPackInventory(slots);
         inv.loadToolbeltFromItem(stack);
+        return inv;
+    }
+
+    // ---------------------------------------------------------------- what is on the stonecutter
+
+    public void saveStonecutterToItem(ItemStack stack) {
+        saveListTo(stack, TAG_STONECUTTER);
+    }
+
+    public static OmniPackInventory fromStonecutterItem(ItemStack stack) {
+        OmniPackInventory inv = new OmniPackInventory(1);
+        inv.loadListFrom(stack, TAG_STONECUTTER);
         return inv;
     }
 

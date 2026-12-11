@@ -14,7 +14,14 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.item.crafting.StonecutterRecipe;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -42,6 +49,9 @@ import net.phoenix.core.util.StackNbt;
 
 import lombok.Setter;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 
 import javax.annotation.Nullable;
@@ -83,6 +93,18 @@ public class OmniPackMenu extends AbstractContainerMenu {
     private final OmniPackInventory toolbeltInventory;
     private int toolbeltSlotStart = -1;
 
+    public static final int BUTTON_TOGGLE_STONE_REFILL = 101;
+    /** Add the index of the recipe to pick. */
+    public static final int BUTTON_STONE_RECIPE = 200;
+    private static final String TAG_STONE_REFILL = "StonecutterRefill";
+    // 0 = the picked stonecutter recipe plus one (0 = none), 1 = refill from the pack (1 = on)
+    private final ContainerData stoneData = new SimpleContainerData(2);
+    private final OmniPackInventory stonecutterInventory;
+    private final ResultContainer stonecutterResult = new ResultContainer();
+    private int stonecutterSlotStart = -1;
+    private Item stonecutterInput = Items.AIR;
+    private boolean takingStonecut = false;
+
     private final OmniPackCraftingContainer craftingContainer;
     private final ResultContainer craftingResult = new ResultContainer();
     private int craftingGridStart = -1;
@@ -91,15 +113,17 @@ public class OmniPackMenu extends AbstractContainerMenu {
     public OmniPackMenu(int containerId, Inventory playerInventory,
                         OmniPackInventory packInventory, OmniPackInventory upgradeInventory,
                         OmniPackInventory chargingInventory, OmniPackInventory toolbeltInventory,
-                        OmniPackTier tier) {
-        this(containerId, playerInventory, packInventory, upgradeInventory, chargingInventory, toolbeltInventory, tier,
+                        OmniPackInventory stonecutterInventory, OmniPackTier tier) {
+        this(containerId, playerInventory, packInventory, upgradeInventory, chargingInventory, toolbeltInventory,
+                stonecutterInventory, tier,
                 new UpgradeEffects(tier, upgradeInventory).hasCrafting, UpgradeEffects.chargingSlotsFor(tier));
     }
 
     private OmniPackMenu(int containerId, Inventory playerInventory,
                          OmniPackInventory packInventory, OmniPackInventory upgradeInventory,
                          OmniPackInventory chargingInventory, OmniPackInventory toolbeltInventory,
-                         OmniPackTier tier, boolean craftingInstalled, int chargingSlotCount) {
+                         OmniPackInventory stonecutterInventory, OmniPackTier tier, boolean craftingInstalled,
+                         int chargingSlotCount) {
         super(GregPacksMenus.OMNIPACK_MENU.get(), containerId);
         this.tier = tier;
         this.upgradeInventory = upgradeInventory;
@@ -108,6 +132,7 @@ public class OmniPackMenu extends AbstractContainerMenu {
         this.packInventory = packInventory;
         this.chargingInventory = chargingInventory;
         this.toolbeltInventory = toolbeltInventory;
+        this.stonecutterInventory = stonecutterInventory;
         this.chargingSlots = Math.max(0, Math.min(chargingSlotCount, OmniPackCharger.MAX_SLOTS));
         this.craftingContainer = new OmniPackCraftingContainer(ItemStack.EMPTY);
 
@@ -124,6 +149,7 @@ public class OmniPackMenu extends AbstractContainerMenu {
         addDataSlots(voidData);
         addDataSlots(magnetData);
         addDataSlots(craftData);
+        addDataSlots(stoneData);
         upgradeInventory.addListener(c -> {
             if (serverPlayer != null) slotsChanged(upgradeInventory);
         });
@@ -132,6 +158,10 @@ public class OmniPackMenu extends AbstractContainerMenu {
         packInventory.addListener(c -> saveAllToStack());
         chargingInventory.addListener(c -> saveAllToStack());
         toolbeltInventory.addListener(c -> saveAllToStack());
+        stonecutterInventory.addListener(c -> {
+            saveAllToStack();
+            updateStonecutterResult();
+        });
         syncFluidData();
     }
 
@@ -142,6 +172,7 @@ public class OmniPackMenu extends AbstractContainerMenu {
                 new OmniPackInventory(buf.readByte()),
                 new OmniPackInventory(OmniPackCharger.MAX_SLOTS),
                 new OmniPackInventory(ToolbeltHelper.SLOTS),
+                new OmniPackInventory(1),
                 OmniPackTier.values()[buf.readByte()],
                 buf.readBoolean(),
                 buf.readByte());
@@ -299,6 +330,126 @@ public class OmniPackMenu extends AbstractContainerMenu {
                 }
             });
         }
+        addStonecutterSlots();
+    }
+
+    // the input and then the result, after every other slot so that none of their numbers move
+    private void addStonecutterSlots() {
+        stonecutterSlotStart = slots.size();
+        addSlot(new HideableSlot(stonecutterInventory, 0, 0, 0) {
+
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return hasStonecutter() && !stack.is(PackTags.CURIOS_BACK) && super.mayPlace(stack);
+            }
+        });
+        addSlot(new HideableSlot(stonecutterResult, 0, 0, 0) {
+
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return false;
+            }
+
+            @Override
+            public boolean mayPickup(Player player) {
+                return hasStonecutter() && super.mayPickup(player);
+            }
+
+            @Override
+            public void onTake(Player player, ItemStack stack) {
+                if (serverPlayer != null) consumeStonecutterInput(player, stack);
+                super.onTake(player, stack);
+            }
+        });
+    }
+
+    private void consumeStonecutterInput(Player player, ItemStack made) {
+        made.onCraftedBy(player.level(), player, made.getCount());
+        ItemStack used = stonecutterInventory.getItem(0).copy();
+        takingStonecut = true;
+        try {
+            stonecutterInventory.removeItem(0, 1);
+            if (stonecutterInventory.getItem(0).isEmpty() && isStonecutterRefill()) refillStonecutter(used);
+        } finally {
+            takingStonecut = false;
+        }
+        updateStonecutterResult();
+    }
+
+    private void refillStonecutter(ItemStack used) {
+        for (int i = 0; i < packInventory.getContainerSize(); i++) {
+            ItemStack stored = packInventory.getItem(i);
+            if (stored.isEmpty() || !ItemStack.isSameItemSameComponents(stored, used)) continue;
+            stonecutterInventory.setItem(0, packInventory.removeItem(i, stored.getMaxStackSize()));
+            return;
+        }
+    }
+
+    /** What the stonecutter can make from what is on it, in the same order on the server and the client. */
+    public List<RecipeHolder<StonecutterRecipe>> getStonecutterRecipes(Level level) {
+        ItemStack input = stonecutterInventory.getItem(0);
+        if (input.isEmpty()) return List.of();
+        List<RecipeHolder<StonecutterRecipe>> recipes = new ArrayList<>(level.getRecipeManager()
+                .getRecipesFor(RecipeType.STONECUTTING, new SingleRecipeInput(input), level));
+        recipes.sort(Comparator
+                .comparing((RecipeHolder<StonecutterRecipe> holder) -> holder.value()
+                        .getResultItem(level.registryAccess()).getDescriptionId())
+                .thenComparing(holder -> holder.id().toString()));
+        return recipes;
+    }
+
+    private void updateStonecutterResult() {
+        if (serverPlayer == null || takingStonecut) return;
+        Level level = serverPlayer.level();
+        ItemStack input = stonecutterInventory.getItem(0);
+        if (input.getItem() != stonecutterInput || input.isEmpty()) stoneData.set(0, 0);
+        stonecutterInput = input.getItem();
+
+        ItemStack result = ItemStack.EMPTY;
+        int picked = stoneData.get(0) - 1;
+        if (picked >= 0 && hasStonecutter()) {
+            List<RecipeHolder<StonecutterRecipe>> recipes = getStonecutterRecipes(level);
+            if (picked < recipes.size()) {
+                result = recipes.get(picked).value().assemble(new SingleRecipeInput(input), level.registryAccess());
+            }
+        }
+        stonecutterResult.setItem(0, result);
+    }
+
+    // Removing or disabling the module sends what was on the stonecutter to the player
+    private void ejectUnusableStonecutterItem() {
+        if (serverPlayer == null || hasStonecutter()) return;
+        ItemStack input = stonecutterInventory.removeItemNoUpdate(0);
+        if (input.isEmpty()) return;
+        serverPlayer.getInventory().placeItemBackInInventory(input);
+        stonecutterInventory.setChanged();
+    }
+
+    /** True while an enabled stonecutter module is installed. */
+    public boolean hasStonecutter() {
+        return hasEnabledOf(UpgradeCategory.STONECUTTER);
+    }
+
+    public int getStonecutterSlotStart() {
+        return stonecutterSlotStart;
+    }
+
+    public OmniPackInventory getStonecutterInventory() {
+        return stonecutterInventory;
+    }
+
+    /** The picked recipe's index, or -1. */
+    public int getStonecutterPick() {
+        return stoneData.get(0) - 1;
+    }
+
+    public boolean isStonecutterRefill() {
+        return stoneData.get(1) != 0;
+    }
+
+    @Override
+    public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+        return slot.container != stonecutterResult && super.canTakeItemForPickAll(stack, slot);
     }
 
     private boolean hasEnabledOf(UpgradeCategory category) {
@@ -435,6 +586,23 @@ public class OmniPackMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (id == BUTTON_TOGGLE_STONE_REFILL && hasStonecutter()) {
+            boolean on = !isStonecutterRefill();
+            if (sourceStack != null && !sourceStack.isEmpty()) {
+                if (on) StackNbt.getOrCreateTag(sourceStack).putBoolean(TAG_STONE_REFILL, true);
+                else if (StackNbt.hasTag(sourceStack)) StackNbt.removeTagKey(sourceStack, TAG_STONE_REFILL);
+                player.getInventory().setChanged();
+            }
+            stoneData.set(1, on ? 1 : 0);
+            return true;
+        }
+        if (id >= BUTTON_STONE_RECIPE && hasStonecutter()) {
+            int index = id - BUTTON_STONE_RECIPE;
+            if (index >= getStonecutterRecipes(player.level()).size()) return false;
+            stoneData.set(0, index + 1);
+            updateStonecutterResult();
+            return true;
+        }
         if (id == BUTTON_TOGGLE_REPLACE && hasCrafting()) {
             replaceItems = !replaceItems;
             if (sourceStack != null && !sourceStack.isEmpty()) {
@@ -499,6 +667,7 @@ public class OmniPackMenu extends AbstractContainerMenu {
         upgradeInventory.saveUpgradesToItem(pack);
         chargingInventory.saveChargingToItem(pack);
         toolbeltInventory.saveToolbeltToItem(pack);
+        stonecutterInventory.saveStonecutterToItem(pack);
         serverPlayer.getInventory().setChanged();
     }
 
@@ -612,6 +781,8 @@ public class OmniPackMenu extends AbstractContainerMenu {
         clampStorageToUpgrades();
         ejectUnusableChargingItems();
         ejectUnusableToolbeltItems();
+        ejectUnusableStonecutterItem();
+        updateStonecutterResult();
 
         ItemStack liveStack = sourceStack != null ? sourceStack :
                 (packSlotIndex >= 0 ? serverPlayer.getInventory().getItem(packSlotIndex) : ItemStack.EMPTY);
@@ -637,6 +808,7 @@ public class OmniPackMenu extends AbstractContainerMenu {
         upgradeInventory.saveUpgradesToItem(packStack);
         chargingInventory.saveChargingToItem(packStack);
         toolbeltInventory.saveToolbeltToItem(packStack);
+        stonecutterInventory.saveStonecutterToItem(packStack);
         serverPlayer.getInventory().setChanged();
 
         serverPlayer.getServer().execute(() -> OpenPackHelper.open(serverPlayer, packStack, tier, packSlotIndex));
@@ -764,7 +936,14 @@ public class OmniPackMenu extends AbstractContainerMenu {
             boolean isResult = craftingResultIndex >= 0 && index == craftingResultIndex;
             boolean isGrid = craftingGridStart >= 0 && index >= craftingGridStart && index < craftingGridStart + 9;
 
-            if (isResult) {
+            boolean isStoneInput = stonecutterSlotStart >= 0 && index == stonecutterSlotStart;
+            boolean isStoneResult = stonecutterSlotStart >= 0 && index == stonecutterSlotStart + 1;
+
+            if (isStoneInput) {
+                if (!moveItemStackTo(slotStack, upgradeEnd, playerEnd, false)) return ItemStack.EMPTY;
+            } else if (isStoneResult) {
+                if (!moveItemStackTo(slotStack, upgradeEnd, playerEnd, true)) return ItemStack.EMPTY;
+            } else if (isResult) {
                 slotStack.getItem().onCraftedBy(slotStack, player.level(), player);
                 if (!moveItemStackTo(slotStack, upgradeEnd, playerEnd, true)) return ItemStack.EMPTY;
                 slot.onQuickCraft(slotStack, result);
@@ -803,9 +982,11 @@ public class OmniPackMenu extends AbstractContainerMenu {
             if (slotStack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY);
             else slot.setChanged();
 
-            if (isResult) {
+            if (isResult || isStoneResult) {
                 if (slotStack.getCount() == result.getCount()) return ItemStack.EMPTY;
                 slot.onTake(player, slotStack);
+                // the next craft takes over the slot, so whatever did not fit has to go somewhere
+                if (!slotStack.isEmpty()) player.drop(slotStack, false);
             }
         }
         return result;
@@ -937,6 +1118,8 @@ public class OmniPackMenu extends AbstractContainerMenu {
         // a grid with items but no crafting module (the module was taken out some other way) is handed back
         if (!hasCrafting() && !craftingContainer.isEmpty()) returnCraftingGrid(player);
         updateCraftingResult();
+        ejectUnusableStonecutterItem();
+        updateStonecutterResult();
     }
 
     private ItemStack sourceStack = null;
@@ -946,6 +1129,8 @@ public class OmniPackMenu extends AbstractContainerMenu {
         this.replaceItems = stack != null && StackNbt.hasTag(stack) &&
                 StackNbt.getTag(stack).getBoolean(TAG_REPLACE_ITEMS);
         craftingContainer.rebind(stack);
+        stoneData.set(1, stack != null && StackNbt.hasTag(stack) &&
+                StackNbt.getTag(stack).getBoolean(TAG_STONE_REFILL) ? 1 : 0);
         updateCraftingResult();
     }
 

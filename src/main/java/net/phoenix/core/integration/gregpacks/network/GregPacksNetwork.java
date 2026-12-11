@@ -34,6 +34,10 @@ public class GregPacksNetwork {
         registrar.playToServer(CPacketJetpackControl.TYPE, CPacketJetpackControl.STREAM_CODEC,
                 CPacketJetpackControl::handle);
 
+        registrar.playToServer(CPacketPackTopUp.TYPE, CPacketPackTopUp.STREAM_CODEC, CPacketPackTopUp::handle);
+
+        registrar.playToClient(SPacketPackTopUp.TYPE, SPacketPackTopUp.STREAM_CODEC, SPacketPackTopUp::handle);
+
         registrar.playToClient(SPacketFluidSync.TYPE, SPacketFluidSync.STREAM_CODEC, SPacketFluidSync::handle);
 
         registrar.playToClient(SPacketJetpackThrust.TYPE, SPacketJetpackThrust.STREAM_CODEC,

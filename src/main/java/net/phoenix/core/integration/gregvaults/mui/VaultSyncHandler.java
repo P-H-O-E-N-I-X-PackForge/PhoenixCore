@@ -48,6 +48,7 @@ public final class VaultSyncHandler extends SyncHandler<VaultSyncHandler> {
     }
 
     public void requestSort(VaultSortMode mode, boolean reversed) {
+        session.scrollRow = 0;
         syncToServer(SORT, buf -> {
             buf.writeEnum(mode);
             buf.writeBoolean(reversed);

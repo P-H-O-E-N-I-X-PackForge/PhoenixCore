@@ -119,6 +119,11 @@ public class GregPacksUpgrades {
                     p -> new UpgradeItem(UpgradeType.MAGNET_II, "item.gregpacks.magnet_module_2.tooltip"))
             .lang("Magnet Module II").register();
 
+    public static final ItemEntry<UpgradeItem> STONECUTTER_MODULE = REGISTRATE
+            .item("stonecutter_module",
+                    p -> new UpgradeItem(UpgradeType.STONECUTTER, "item.gregpacks.stonecutter_module.tooltip"))
+            .lang("Stonecutter Module").register();
+
     public static final ItemEntry<UpgradeItem> PROCESSING_MODULE = REGISTRATE
             .item("processing_module",
                     p -> new UpgradeItem(UpgradeType.PROCESSING, "item.gregpacks.processing_module.tooltip"))

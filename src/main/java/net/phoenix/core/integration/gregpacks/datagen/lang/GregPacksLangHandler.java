@@ -77,6 +77,12 @@ public class GregPacksLangHandler {
         provider.add("item.gregpacks.module.tooltip.auto_swap_on", "§aAuto-swap On");
         provider.add("item.gregpacks.module.tooltip.auto_swap_off", "§7Auto-swap Off");
         provider.add("message.gregpacks.module_disabled", "§cThis module has been disabled in configs");
+        provider.add("container.gregpacks.tab.stonecutting", "Stonecutter");
+        provider.add("container.gregpacks.stonecutting.refill", "Refill:");
+        provider.add("container.gregpacks.stonecutting.tooltip.refill",
+                "§7When the input runs out, take more of it from the pack");
+        provider.add("item.gregpacks.stonecutter_module.tooltip",
+                "An upgrade module that adds a stonecutter to your OmniPack");
         provider.add("message.gregpacks.toolbelt_blocked", "§cItem blacklisted from toolbelt");
         provider.add("key.categories.gregpacks", "GregPacks");
         provider.add("key.gregpacks.toolbelt", "Toolbelt Radial Menu");

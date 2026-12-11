@@ -17,6 +17,7 @@ public enum UpgradeCategory {
     CHARGING,
     VOIDING,
     TOOLBELT,
+    STONECUTTER,
     PROCESSING(false);
 
     private final boolean exclusive;

@@ -6,7 +6,6 @@ import com.gregtechceu.gtceu.api.capability.IElectricItem;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -15,6 +14,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -83,6 +83,7 @@ public class OmniPackTickHandler {
         menu.getUpgradeInventory().saveUpgradesToItem(packStack);
         menu.getChargingInventory().saveChargingToItem(packStack);
         menu.getToolbeltInventory().saveToolbeltToItem(packStack);
+        menu.getStonecutterInventory().saveStonecutterToItem(packStack);
         player.getInventory().setChanged();
 
         int packSlot = menu.getPackSlotIndex();
@@ -90,7 +91,14 @@ public class OmniPackTickHandler {
             top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).ifPresent(inv -> {
                 var slots = inv.getCurios();
                 if (slots.containsKey("back")) {
-                    slots.get("back").getStacks().setStackInSlot(0, packStack);
+                    // back to the slot the pack is in, which need not be the first one
+                    var stacks = slots.get("back").getStacks();
+                    for (int i = 0; i < stacks.getSlots(); i++) {
+                        if (stacks.getStackInSlot(i) == packStack) {
+                            stacks.setStackInSlot(i, packStack);
+                            break;
+                        }
+                    }
                 }
             });
         }
@@ -312,15 +320,27 @@ public class OmniPackTickHandler {
         int slot = FeedingConfigHelper.pickFood(module, player, packInv);
         if (slot < 0) return false;
         ItemStack food = packInv.getItem(slot);
-        FoodProperties props = food.getItem().getFoodProperties(food, player);
-        if (props == null) return false;
+        if (food.getItem().getFoodProperties(food, player) == null) return false;
 
-        player.getFoodData().eat(props);
-        food.shrink(1);
+        eat(player, food.copyWithCount(1));
+        if (!player.hasInfiniteMaterials()) food.shrink(1);
         if (food.isEmpty()) packInv.setItem(slot, ItemStack.EMPTY);
         packInv.saveToItem(packStack);
         player.getInventory().setChanged();
         return true;
+    }
+
+    /**
+     * Eats the way the player would, so effects, stew contents and mods that watch for eating all apply. Hands back
+     * the bowl or bottle.
+     */
+    private static void eat(Player player, ItemStack single) {
+        ItemStack original = single.copy();
+        ItemStack left = EventHooks.onItemUseFinish(player, original, 0,
+                single.finishUsingItem(player.level(), player));
+        // in creative nothing is used up, so what comes back is the food itself
+        if (left.isEmpty() || player.hasInfiniteMaterials() || ItemStack.isSameItem(left, original)) return;
+        player.getInventory().placeItemBackInInventory(left);
     }
 
     // ---------------------------------------------------------------- jetpack state

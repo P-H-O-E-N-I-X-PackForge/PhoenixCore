@@ -192,6 +192,10 @@ public class GregPacksModuleRecipes {
                 new ItemStack(GregPacksUpgrades.CRAFTING_MODULE.get()), GregPacksItems.LV_MODULE_BASE,
                 Blocks.CRAFTING_TABLE);
 
+        VanillaRecipeHelper.addShapelessRecipe(provider, PhoenixCore.id("stonecutter_module"),
+                new ItemStack(GregPacksUpgrades.STONECUTTER_MODULE.get()), GregPacksItems.LV_MODULE_BASE,
+                Blocks.STONECUTTER);
+
         ASSEMBLER_RECIPES.recipeBuilder(PhoenixCore.id("processing_module"))
                 .inputItems(GregPacksItems.HV_MODULE_BASE)
                 .inputItems(CustomTags.EV_CIRCUITS, 2)

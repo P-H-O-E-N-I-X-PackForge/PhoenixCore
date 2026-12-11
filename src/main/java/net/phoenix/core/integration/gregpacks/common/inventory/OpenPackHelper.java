@@ -23,6 +23,7 @@ public class OpenPackHelper {
         OmniPackInventory inv = OmniPackInventory.fromItem(stack, effects.totalSlots);
         OmniPackInventory chargingInv = OmniPackInventory.fromChargingItem(stack, OmniPackCharger.MAX_SLOTS);
         OmniPackInventory toolbeltInv = OmniPackInventory.fromToolbeltItem(stack, ToolbeltHelper.SLOTS);
+        OmniPackInventory stonecutterInv = OmniPackInventory.fromStonecutterItem(stack);
 
         player.openMenu(new MenuProvider() {
 
@@ -34,7 +35,7 @@ public class OpenPackHelper {
             @Override
             public AbstractContainerMenu createMenu(int windowId, @NotNull Inventory playerInv, @NotNull Player p) {
                 OmniPackMenu menu = new OmniPackMenu(windowId, playerInv, inv, upgradeInv, chargingInv, toolbeltInv,
-                        tier);
+                        stonecutterInv, tier);
                 menu.setPackSlotIndex(slotIndex);
                 menu.setSourceStack(stack);
                 menu.setServerPlayer((ServerPlayer) p);
