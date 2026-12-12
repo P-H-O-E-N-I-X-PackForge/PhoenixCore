@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "package": "net.phoenix.core.mixin.iris",
+  "compatibilityLevel": "JAVA_21",
+  "minVersion": "0.8",
+  "plugin": "net.phoenix.core.mixin.iris.IrisMixinPlugin",
+  "client": [
+    "CommonUniformsMixin",
+    "DisciplineSkyEffectsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

@@ -188,6 +188,16 @@ neoForge {
 
 configurations {
     runtimeClasspath.extendsFrom localRuntime
+    sodiumWrapper { transitive = false }
+}
+
+// the Modrinth file for Sodium wraps part of the mod as a nested jar, which the dev launcher does not unpack, so merge both into one jar
+tasks.register('extractSodium', Zip) {
+    destinationDirectory = layout.buildDirectory.dir('dev-mods')
+    archiveFileName = 'sodium-dev.jar'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from({ zipTree(configurations.sodiumWrapper.singleFile) }) { exclude 'META-INF/jarjar/**' }
+    from({ zipTree(zipTree(configurations.sodiumWrapper.singleFile).matching { include 'META-INF/jarjar/net.caffeinemc.sodium-neoforge-*-mod.jar' }.singleFile) })
 }
 
 apply from: "$rootDir/gradle/scripts/spotless.gradle"
@@ -238,6 +248,15 @@ dependencies {
 
     compileOnly "dev.emi:emi-neoforge:${emi_version}+${minecraft_version}"
     runtimeOnly "dev.emi:emi-neoforge:${emi_version}+${minecraft_version}"
+
+    // Iris, for the PFT shader pack's uniforms (see mixin/iris). Optional at run time; -PnoIris leaves it out of dev runs
+    compileOnly "maven.modrinth:iris:1.8.14-beta.1+1.21.1-neoforge"
+    compileOnly "maven.modrinth:sodium:mc1.21.1-0.8.13-neoforge"
+    sodiumWrapper "maven.modrinth:sodium:mc1.21.1-0.8.13-neoforge"
+    if (!project.hasProperty('noIris')) {
+        runtimeOnly "maven.modrinth:iris:1.8.14-beta.1+1.21.1-neoforge"
+        runtimeOnly fileTree(dir: layout.buildDirectory.dir('dev-mods'), include: '*.jar').builtBy('extractSodium')
+    }
 
     // Custom menus (title screen and so on); dev runs only, the pack ships its own copy
     runtimeOnly "maven.modrinth:fancymenu:${fancymenu_version}"

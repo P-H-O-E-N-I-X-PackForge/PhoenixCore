@@ -15,6 +15,9 @@ description = '''This is the Core mod for Phoenix Forge Technologies'''
 [[mixins]]
 config = "phoenixcore.mixins.json"
 
+[[mixins]]
+config = "phoenixcore.iris.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId = "neoforge"
 type = "required"
